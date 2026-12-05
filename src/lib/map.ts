@@ -4,6 +4,7 @@ import { CATEGORY_META, type FishingMark } from '../types';
 const FISTERRA_CENTER: [number, number] = [42.90, -9.40];
 const DEFAULT_ZOOM = 12;
 export const AUTO_LABEL_ZOOM = 14;
+const MAX_VISIBLE_LABELS = 35;
 
 /** Minimum boat speed (m/s, ~1.5 kn) required to show heading cone (ignores wave/tide drift). */
 const MIN_HEADING_SPEED_MS = 0.8;
@@ -15,7 +16,11 @@ export interface MapController {
     selectedId: string | null,
     forceLabels: boolean
   ) => void;
-  updateLabelVisibility: (forceLabels: boolean) => void;
+  refreshVisibleLabels: (
+    marks: FishingMark[],
+    selectedId: string | null,
+    forceLabels: boolean
+  ) => void;
   focusMark: (mark: FishingMark) => void;
   setGpsPosition: (
     lat: number | null,
@@ -64,7 +69,7 @@ export function initNauticalMap(
   containerId: string,
   onSelectMark: (mark: FishingMark) => void,
   onMapClick: (lat: number, lng: number) => void,
-  onZoomChange: () => void
+  onViewportChange: () => void
 ): MapController {
   const map = L.map(containerId, {
     center: FISTERRA_CENTER,
@@ -154,23 +159,64 @@ export function initNauticalMap(
     .addTo(map);
 
   const marksLayer = L.layerGroup().addTo(map);
+  const labelsLayer = L.layerGroup().addTo(map);
   const gpsLayer = L.layerGroup().addTo(map);
 
   map.on('click', (ev: L.LeafletMouseEvent) => {
     onMapClick(ev.latlng.lat, ev.latlng.lng);
   });
 
-  map.on('zoomend', () => {
-    onZoomChange();
+  map.on('zoomend moveend', () => {
+    onViewportChange();
   });
 
-  function updateLabelVisibility(forceLabels: boolean): void {
-    const el = document.getElementById(containerId);
-    if (!el) return;
-    el.classList.toggle(
-      'show-labels',
-      forceLabels || map.getZoom() >= AUTO_LABEL_ZOOM
-    );
+  function refreshVisibleLabels(
+    marks: FishingMark[],
+    selectedId: string | null,
+    forceLabels: boolean
+  ): void {
+    labelsLayer.clearLayers();
+    const showInViewport = forceLabels || map.getZoom() >= AUTO_LABEL_ZOOM;
+
+    if (!showInViewport) {
+      if (selectedId) {
+        const sel = marks.find((m) => m.id === selectedId);
+        if (sel) addLabel(sel, true);
+      }
+      return;
+    }
+
+    const bounds = map.getBounds();
+    let count = 0;
+
+    if (selectedId) {
+      const sel = marks.find((m) => m.id === selectedId);
+      if (sel && bounds.contains([sel.lat, sel.lng])) {
+        addLabel(sel, true);
+        count += 1;
+      }
+    }
+
+    for (const mark of marks) {
+      if (count >= MAX_VISIBLE_LABELS) break;
+      if (mark.id === selectedId) continue;
+      if (!bounds.contains([mark.lat, mark.lng])) continue;
+      addLabel(mark, false);
+      count += 1;
+    }
+  }
+
+  function addLabel(mark: FishingMark, isSelected: boolean): void {
+    L.tooltip({
+      permanent: true,
+      direction: 'top',
+      offset: [0, -10],
+      className: isSelected ? 'mark-tooltip is-selected' : 'mark-tooltip',
+      interactive: false,
+    })
+      .setLatLng([mark.lat, mark.lng])
+      .setContent(mark.name)
+      .addTo(labelsLayer);
   }
 
   function renderMarks(
@@ -179,7 +225,6 @@ export function initNauticalMap(
     forceLabels: boolean
   ): void {
     marksLayer.clearLayers();
-    updateLabelVisibility(forceLabels);
 
     for (const mark of marks) {
       const isSelected = mark.id === selectedId;
@@ -203,13 +248,6 @@ export function initNauticalMap(
         });
       }
 
-      layer.bindTooltip(mark.name, {
-        permanent: true,
-        direction: 'top',
-        offset: [0, -10],
-        className: isSelected ? 'mark-tooltip is-selected' : 'mark-tooltip',
-      });
-
       layer.on('click', (ev: L.LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(ev);
         onSelectMark(mark);
@@ -217,6 +255,8 @@ export function initNauticalMap(
 
       layer.addTo(marksLayer);
     }
+
+    refreshVisibleLabels(marks, selectedId, forceLabels);
   }
 
   function focusMark(mark: FishingMark): void {
@@ -272,7 +312,7 @@ export function initNauticalMap(
   return {
     map,
     renderMarks,
-    updateLabelVisibility,
+    refreshVisibleLabels,
     focusMark,
     setGpsPosition,
     setPickMode,

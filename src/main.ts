@@ -25,7 +25,6 @@ import {
   updateMark,
 } from './lib/supabase';
 import { decimalToPlotter, parsePlotterCoord } from './lib/coordinates';
-import { downloadGpx } from './lib/gpx';
 import { initNauticalMap, type MapController } from './lib/map';
 
 interface AppState {
@@ -41,6 +40,7 @@ interface AppState {
   gpsWatchId: number | null;
   gpsCenteredOnce: boolean;
   mapAddMode: boolean;
+  editMenuOpen: boolean;
 }
 
 const state: AppState = {
@@ -56,6 +56,7 @@ const state: AppState = {
   gpsWatchId: null,
   gpsCenteredOnce: false,
   mapAddMode: false,
+  editMenuOpen: false,
 };
 
 let mapCtrl: MapController;
@@ -350,14 +351,17 @@ async function syncMarksFromSupabase(silent = false): Promise<void> {
 function updateAuthUI(session: Session | null): void {
   state.session = session;
   const lockBtn = $<HTMLButtonElement>('btn-auth');
-  const lockIcon = $<HTMLSpanElement>('lock-icon');
   const authToolbar = $<HTMLDivElement>('auth-toolbar');
 
   const isAuth = Boolean(session);
+  if (!isAuth) {
+    state.editMenuOpen = false;
+  }
   lockBtn.classList.toggle('is-unlocked', isAuth);
-  lockIcon.textContent = isAuth ? 'Edición' : 'Editar';
-  lockBtn.title = isAuth ? 'Sesión iniciada' : 'Iniciar sesión para editar';
-  authToolbar.classList.toggle('hidden', !isAuth);
+  lockBtn.title = isAuth
+    ? 'Mostrar u ocultar menú de edición'
+    : 'Iniciar sesión para editar';
+  authToolbar.classList.toggle('hidden', !(isAuth && state.editMenuOpen));
 
   if (!isAuth && state.mapAddMode) {
     setMapAddMode(false);
@@ -490,16 +494,11 @@ function wireEvents(): void {
   const toggleLabels = $<HTMLInputElement>('toggle-labels');
   toggleLabels.addEventListener('change', () => {
     state.showLabels = toggleLabels.checked;
-    mapCtrl.updateLabelVisibility(state.showLabels);
-  });
-
-  $<HTMLButtonElement>('btn-gpx').addEventListener('click', () => {
-    if (state.filteredMarks.length === 0) {
-      showToast('No hay marcas visibles para exportar.');
-      return;
-    }
-    downloadGpx(state.filteredMarks);
-    showToast(`Descargado GPX con ${state.filteredMarks.length} marcas.`);
+    mapCtrl.refreshVisibleLabels(
+      state.filteredMarks,
+      state.selectedMarkId,
+      state.showLabels
+    );
   });
 
   $<HTMLButtonElement>('btn-close-detail').addEventListener(
@@ -512,7 +511,8 @@ function wireEvents(): void {
 
   $<HTMLButtonElement>('btn-auth').addEventListener('click', () => {
     if (state.session) {
-      showToast(`Conectado como ${state.session.user.email ?? 'patrón'}`);
+      state.editMenuOpen = !state.editMenuOpen;
+      updateAuthUI(state.session);
       return;
     }
     $<HTMLParagraphElement>('auth-error').classList.add('hidden');
@@ -543,6 +543,8 @@ function wireEvents(): void {
 
     try {
       await signIn(email, password);
+      state.editMenuOpen = true;
+      updateAuthUI(await getCurrentSession());
       closeModal('modal-auth');
       $<HTMLFormElement>('form-auth').reset();
       showToast('Modo edición activado.');
@@ -692,7 +694,11 @@ async function bootstrap(): Promise<void> {
       openMarkEditor(undefined, { lat, lng });
     },
     () => {
-      mapCtrl.updateLabelVisibility(state.showLabels);
+      mapCtrl.refreshVisibleLabels(
+        state.filteredMarks,
+        state.selectedMarkId,
+        state.showLabels
+      );
     }
   );
 
