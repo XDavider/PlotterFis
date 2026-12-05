@@ -1,0 +1,16 @@
+# Dependencies & Build
+node_modules/
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+*.local

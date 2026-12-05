@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2545" />
+    <title>Marcas Fisterra · Plotter Naval</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2545'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M32 10v44M10 32h44' stroke='%23facc15' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <button
+            id="btn-toggle-panel"
+            class="btn btn-icon btn-ghost"
+            type="button"
+            aria-label="Mostrar u ocultar lista de marcas"
+            title="Lista de marcas"
+          >
+            ☰
+          </button>
+          <div class="brand-text">
+            <h1>Marcas Fisterra</h1>
+            <span id="sync-status" class="sync-status">Cargando...</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button
+            id="btn-sync"
+            class="btn btn-primary"
+            type="button"
+            title="Sincronizar marcas desde la base de datos"
+          >
+            <span class="btn-glyph" aria-hidden="true">↻</span>
+            <span class="btn-label">Sincronizar marcas</span>
+          </button>
+
+          <button
+            id="btn-bearing"
+            class="btn btn-secondary"
+            type="button"
+            aria-pressed="false"
+            title="Calcular rumbo y distancia"
+          >
+            <span class="btn-glyph" aria-hidden="true">🧭</span>
+            <span class="btn-label">Rumbo</span>
+          </button>
+
+          <button
+            id="btn-gpx"
+            class="btn btn-secondary"
+            type="button"
+            title="Descargar marcas filtradas en formato GPX para plotter"
+          >
+            <span class="btn-glyph" aria-hidden="true">⬇</span>
+            <span class="btn-label">GPX</span>
+          </button>
+
+          <button
+            id="btn-auth"
+            class="btn btn-lock"
+            type="button"
+            title="Modo edición"
+            aria-label="Modo edición"
+          >
+            <span id="lock-icon" aria-hidden="true">🔒</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="auth-toolbar" class="auth-toolbar hidden" aria-live="polite">
+        <span class="auth-badge">Modo edición activo</span>
+        <div class="auth-toolbar-actions">
+          <button id="btn-add-mark" class="btn btn-success" type="button">
+            + Añadir marca
+          </button>
+          <button id="btn-bulk-import" class="btn btn-secondary" type="button">
+            Importación rápida
+          </button>
+          <button id="btn-logout" class="btn btn-danger-outline" type="button">
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+
+      <main class="workspace">
+        <aside id="marks-panel" class="marks-panel" aria-label="Listado y filtros de marcas">
+          <button
+            id="sheet-handle"
+            class="sheet-handle"
+            type="button"
+            aria-label="Desplegar o recoger lista de marcas"
+          >
+            <span class="sheet-grip" aria-hidden="true"></span>
+            <span id="sheet-summary" class="sheet-summary">Ver marcas</span>
+          </button>
+
+          <div class="panel-controls">
+            <div class="search-row">
+              <label for="search-input" class="sr-only">Buscar marca por nombre</label>
+              <input
+                id="search-input"
+                type="search"
+                class="search-input"
+                placeholder="Buscar marca (ej. DUMEDIO, PULMON)..."
+                autocomplete="off"
+              />
+              <button
+                id="btn-clear-search"
+                class="btn btn-ghost btn-clear-search hidden"
+                type="button"
+                aria-label="Limpiar búsqueda"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div class="filter-group" role="group" aria-label="Filtrar por categoría">
+              <button class="pill is-active" data-cat="all" type="button">Todas</button>
+              <button class="pill" data-cat="casco" type="button">
+                <span class="dot dot-casco"></span>Cascos
+              </button>
+              <button class="pill" data-cat="abadejo" type="button">
+                <span class="dot dot-abadejo"></span>Abadejo
+              </button>
+              <button class="pill" data-cat="piedra" type="button">
+                <span class="dot dot-piedra"></span>Piedras
+              </button>
+              <button class="pill" data-cat="general" type="button">
+                <span class="dot dot-general"></span>General
+              </button>
+            </div>
+
+            <div class="filter-row-secondary">
+              <div class="filter-group filter-depth" role="group" aria-label="Filtrar por sonda">
+                <button class="pill pill-sm is-active" data-depth="all" type="button">
+                  Cualquier sonda
+                </button>
+                <button class="pill pill-sm" data-depth="shallow" type="button">&lt; 80 br</button>
+                <button class="pill pill-sm" data-depth="mid" type="button">80–85 br</button>
+                <button class="pill pill-sm" data-depth="deep" type="button">&gt; 85 br</button>
+                <button class="pill pill-sm" data-depth="unknown" type="button">Sin sonda</button>
+              </div>
+
+              <label class="toggle-labels">
+                <input id="toggle-labels" type="checkbox" checked />
+                <span>Nombres en mapa</span>
+              </label>
+            </div>
+
+            <div class="list-meta">
+              <span id="marks-count">0 marcas</span>
+            </div>
+          </div>
+
+          <ul id="marks-list" class="marks-list" aria-live="polite"></ul>
+        </aside>
+
+        <section class="map-stage" aria-label="Carta náutica de Fisterra">
+          <div id="map" class="map-canvas"></div>
+
+          <div id="bearing-panel" class="floating-card bearing-card hidden" role="region" aria-label="Herramienta de rumbo y distancia">
+            <div class="floating-card-header">
+              <h2>Rumbo y Distancia</h2>
+              <button id="btn-close-bearing" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar herramienta de rumbo">
+                ✕
+              </button>
+            </div>
+
+            <div class="bearing-body">
+              <div class="bearing-mode-row">
+                <button id="btn-pick-origin" class="btn btn-secondary btn-sm" type="button">
+                  Marcar origen en mapa
+                </button>
+                <button id="btn-origin-port" class="btn btn-secondary btn-sm" type="button">
+                  Puerto Fisterra
+                </button>
+              </div>
+
+              <p id="bearing-hint" class="bearing-hint">
+                Toca cualquier marca o punto en el mapa para fijar el destino.
+              </p>
+
+              <div class="bearing-points">
+                <div><strong>Origen:</strong> <span id="bearing-origin-text">Puerto de Fisterra</span></div>
+                <div><strong>Destino:</strong> <span id="bearing-dest-text">Sin seleccionar</span></div>
+              </div>
+
+              <div id="bearing-metrics" class="bearing-metrics hidden">
+                <div class="metric-box">
+                  <span class="metric-label">Distancia</span>
+                  <strong id="bearing-distance" class="metric-value">-- NM</strong>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-label">Rumbo verdadero</span>
+                  <strong id="bearing-course" class="metric-value">---°</strong>
+                </div>
+              </div>
+
+              <button id="btn-clear-bearing" class="btn btn-ghost btn-sm" type="button">
+                Limpiar traza
+              </button>
+            </div>
+          </div>
+
+          <article id="detail-card" class="floating-card detail-card hidden" aria-live="polite">
+            <div class="floating-card-header">
+              <div class="detail-title-wrap">
+                <span id="detail-category-badge" class="cat-badge">Casco</span>
+                <h2 id="detail-name">DUMEDIO</h2>
+              </div>
+              <button id="btn-close-detail" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar detalle">
+                ✕
+              </button>
+            </div>
+
+            <div class="detail-coords-box">
+              <div class="coord-label">Coordenadas Plotter</div>
+              <div id="detail-raw-coords" class="coord-plotter">42° 54.500' N / 9° 24.260' W</div>
+              <div id="detail-dec-coords" class="coord-decimal">42.908333, -9.404333</div>
+            </div>
+
+            <div class="detail-meta-grid">
+              <div class="detail-meta-item">
+                <span class="meta-label">Sonda</span>
+                <strong id="detail-depth" class="meta-value">--</strong>
+              </div>
+              <div class="detail-meta-item">
+                <span class="meta-label">Desde Puerto</span>
+                <strong id="detail-from-port" class="meta-value">--</strong>
+              </div>
+            </div>
+
+            <p id="detail-notes" class="detail-notes hidden"></p>
+
+            <div class="detail-actions">
+              <button id="btn-copy-coords" class="btn btn-primary" type="button">
+                📋 Copiar coordenadas
+              </button>
+              <button id="btn-bearing-to-mark" class="btn btn-secondary" type="button">
+                🧭 Trazar rumbo
+              </button>
+            </div>
+
+            <div id="detail-admin-actions" class="detail-admin-actions hidden">
+              <button id="btn-edit-mark" class="btn btn-secondary" type="button">
+                ✏️ Editar
+              </button>
+              <button id="btn-delete-mark" class="btn btn-danger-outline" type="button">
+                🗑️ Borrar
+              </button>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <!-- Modal Autenticación -->
+    <div id="modal-auth" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-auth-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-auth-title">Acceso Edición</h2>
+          <button class="btn btn-icon btn-ghost modal-close" data-close="modal-auth" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="form-auth" class="modal-form">
+          <label class="field">
+            <span>Correo electrónico</span>
+            <input id="auth-email" type="email" required autocomplete="email" placeholder="patron@ejemplo.com" />
+          </label>
+          <label class="field">
+            <span>Contraseña</span>
+            <input id="auth-password" type="password" required autocomplete="current-password" />
+          </label>
+          <p id="auth-error" class="form-error hidden"></p>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" data-close="modal-auth" type="button">Cancelar</button>
+            <button id="btn-auth-submit" class="btn btn-primary" type="submit">Entrar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Añadir / Editar Marca -->
+    <div id="modal-mark" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-mark-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-mark-title">Nueva Marca</h2>
+          <button class="btn btn-icon btn-ghost modal-close" data-close="modal-mark" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="form-mark" class="modal-form">
+          <input id="mark-id" type="hidden" />
+          <label class="field">
+            <span>Nombre de la marca *</span>
+            <input id="mark-name" type="text" required placeholder="Ej. DUMEDIO" />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Categoría</span>
+              <select id="mark-category">
+                <option value="casco">Casco / Pecio</option>
+                <option value="abadejo">Abadejo</option>
+                <option value="piedra">Piedra / Bajo</option>
+                <option value="general">General</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Sonda (brazas)</span>
+              <input id="mark-depth" type="number" min="0" max="9999" placeholder="Ej. 84" />
+            </label>
+          </div>
+          <label class="field">
+            <span>Latitud (Plotter o Decimal) *</span>
+            <input id="mark-lat" type="text" required placeholder="42° - 54' - 500'' N  ó  42.908333" />
+          </label>
+          <label class="field">
+            <span>Longitud (Plotter o Decimal) *</span>
+            <input id="mark-lng" type="text" required placeholder="9° - 24' - 260'' W  ó  -9.404333" />
+          </label>
+          <label class="field">
+            <span>Notas (marea, fondo, referencias)</span>
+            <textarea id="mark-notes" rows="3" placeholder="Opcional: mejor con repunte de marea..."></textarea>
+          </label>
+          <p id="mark-error" class="form-error hidden"></p>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" data-close="modal-mark" type="button">Cancelar</button>
+            <button id="btn-mark-submit" class="btn btn-primary" type="submit">Guardar marca</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Importación Rápida -->
+    <div id="modal-bulk" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-bulk-title">
+      <div class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="modal-bulk-title">Importación Rápida (Plotter)</h2>
+          <button class="btn btn-icon btn-ghost modal-close" data-close="modal-bulk" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-form">
+          <p class="help-text">
+            Pega una marca por línea con formato:
+            <code>NOMBRE | 42° - 57' - 070'' N | 9° - 25' - 050'' W | Sonda: 84</code>
+          </p>
+          <label class="field">
+            <span>Categoría por defecto (si no lleva -ABADEJO / -ABADE)</span>
+            <select id="bulk-default-category">
+              <option value="casco">Casco / Pecio</option>
+              <option value="piedra">Piedra / Bajo</option>
+              <option value="abadejo">Abadejo</option>
+              <option value="general">General</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Bloque de marcas</span>
+            <textarea
+              id="bulk-textarea"
+              rows="7"
+              placeholder="1. DUMEDIO | 42° - 54' - 500'' N | 9° - 24' - 260'' W | Sonda: 84&#10;2. DUCACHELMO-ABADE | 42° - 53' - 270'' N | 9° - 23' - 500'' W | Sonda: 85"
+            ></textarea>
+          </label>
+          <div id="bulk-preview" class="bulk-preview"></div>
+          <p id="bulk-error" class="form-error hidden"></p>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" data-close="modal-bulk" type="button">Cancelar</button>
+            <button id="btn-bulk-submit" class="btn btn-primary" type="button" disabled>
+              Importar marcas
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
