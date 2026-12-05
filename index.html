@@ -42,13 +42,13 @@
           </button>
 
           <button
-            id="btn-bearing"
+            id="btn-gps"
             class="btn btn-secondary"
             type="button"
             aria-pressed="false"
-            title="Calcular rumbo y distancia"
+            title="Activar ubicación GPS en tiempo real"
           >
-            <span class="btn-label">Rumbo</span>
+            <span class="btn-label">GPS</span>
           </button>
 
           <button
@@ -75,8 +75,11 @@
       <div id="auth-toolbar" class="auth-toolbar hidden" aria-live="polite">
         <span class="auth-badge">Edición activa</span>
         <div class="auth-toolbar-actions">
+          <button id="btn-map-add" class="btn btn-secondary" type="button" aria-pressed="false">
+            + Pulsar en mapa
+          </button>
           <button id="btn-add-mark" class="btn btn-success" type="button">
-            + Añadir marca
+            + Escribir marca
           </button>
           <button id="btn-bulk-import" class="btn btn-secondary" type="button">
             Pegar listado
@@ -149,7 +152,7 @@
 
               <label class="toggle-labels">
                 <input id="toggle-labels" type="checkbox" />
-                <span>Ver nombres</span>
+                <span>Ver nombres siempre</span>
               </label>
             </div>
 
@@ -164,48 +167,9 @@
         <section class="map-stage" aria-label="Carta náutica de Fisterra">
           <div id="map" class="map-canvas"></div>
 
-          <div id="bearing-panel" class="floating-card bearing-card hidden" role="region" aria-label="Cálculo de rumbo y distancia">
-            <div class="floating-card-header">
-              <h2>Rumbo y Distancia</h2>
-              <button id="btn-close-bearing" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar">
-                ✕
-              </button>
-            </div>
-
-            <div class="bearing-body">
-              <div class="bearing-mode-row">
-                <button id="btn-pick-origin" class="btn btn-secondary btn-sm" type="button">
-                  Marcar origen
-                </button>
-                <button id="btn-origin-port" class="btn btn-secondary btn-sm" type="button">
-                  Desde Puerto
-                </button>
-              </div>
-
-              <p id="bearing-hint" class="bearing-hint">
-                Toca una marca o un punto en el mapa para fijar el destino.
-              </p>
-
-              <div class="bearing-points">
-                <div><strong>Origen:</strong> <span id="bearing-origin-text">Puerto de Fisterra</span></div>
-                <div><strong>Destino:</strong> <span id="bearing-dest-text">Sin seleccionar</span></div>
-              </div>
-
-              <div id="bearing-metrics" class="bearing-metrics hidden">
-                <div class="metric-box">
-                  <span class="metric-label">Distancia</span>
-                  <strong id="bearing-distance" class="metric-value">-- NM</strong>
-                </div>
-                <div class="metric-box">
-                  <span class="metric-label">Rumbo</span>
-                  <strong id="bearing-course" class="metric-value">---°</strong>
-                </div>
-              </div>
-
-              <button id="btn-clear-bearing" class="btn btn-secondary btn-sm" type="button">
-                Borrar línea
-              </button>
-            </div>
+          <div id="gps-bar" class="gps-bar hidden" aria-live="polite">
+            <strong>GPS:</strong>
+            <span id="gps-coords-text">Buscando señal...</span>
           </div>
 
           <article id="detail-card" class="floating-card detail-card hidden" aria-live="polite">
@@ -225,15 +189,9 @@
               <div id="detail-dec-coords" class="coord-decimal">42.908333, -9.404333</div>
             </div>
 
-            <div class="detail-meta-grid">
-              <div class="detail-meta-item">
-                <span class="meta-label">Sonda</span>
-                <strong id="detail-depth" class="meta-value">--</strong>
-              </div>
-              <div class="detail-meta-item">
-                <span class="meta-label">Desde Puerto</span>
-                <strong id="detail-from-port" class="meta-value">--</strong>
-              </div>
+            <div class="detail-meta-single">
+              <span class="meta-label">Sonda:</span>
+              <strong id="detail-depth" class="meta-value">--</strong>
             </div>
 
             <p id="detail-notes" class="detail-notes hidden"></p>
@@ -242,9 +200,6 @@
               <button id="btn-copy-coords" class="btn btn-primary" type="button">
                 Copiar coordenadas
               </button>
-              <button id="btn-bearing-to-mark" class="btn btn-secondary" type="button">
-                Trazar rumbo
-              </button>
             </div>
 
             <div id="detail-admin-actions" class="detail-admin-actions hidden">
@@ -252,7 +207,7 @@
                 Editar
               </button>
               <button id="btn-delete-mark" class="btn btn-danger-outline" type="button">
-                Borrar
+                Borrar marca
               </button>
             </div>
           </article>

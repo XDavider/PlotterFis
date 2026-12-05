@@ -1,30 +1,25 @@
 import L from 'leaflet';
-import {
-  CATEGORY_META,
-  type BearingPoint,
-  type BearingResult,
-  type FishingMark,
-  type MarkCategory,
-} from '../types';
-import { formatBearing } from './navigation';
+import { CATEGORY_META, type FishingMark, type MarkCategory } from '../types';
 
 const FISTERRA_CENTER: [number, number] = [42.90, -9.40];
 const DEFAULT_ZOOM = 12;
+export const AUTO_LABEL_ZOOM = 14;
 
 export interface MapController {
   map: L.Map;
   renderMarks: (
     marks: FishingMark[],
     selectedId: string | null,
-    showLabels: boolean
+    forceLabels: boolean
   ) => void;
   focusMark: (mark: FishingMark) => void;
-  renderBearing: (
-    origin: BearingPoint | null,
-    dest: BearingPoint | null,
-    result: BearingResult | null
+  setGpsPosition: (
+    lat: number | null,
+    lng: number | null,
+    accuracyMeters?: number,
+    center?: boolean
   ) => void;
-  clearBearing: () => void;
+  setPickMode: (active: boolean) => void;
   invalidateSize: () => void;
 }
 
@@ -55,7 +50,8 @@ function createMarkIcon(
 export function initNauticalMap(
   containerId: string,
   onSelectMark: (mark: FishingMark) => void,
-  onMapClick: (lat: number, lng: number) => void
+  onMapClick: (lat: number, lng: number) => void,
+  onZoomChange: () => void
 ): MapController {
   const map = L.map(containerId, {
     center: FISTERRA_CENTER,
@@ -127,18 +123,24 @@ export function initNauticalMap(
     .addTo(map);
 
   const marksLayer = L.layerGroup().addTo(map);
-  const bearingLayer = L.layerGroup().addTo(map);
+  const gpsLayer = L.layerGroup().addTo(map);
 
   map.on('click', (ev: L.LeafletMouseEvent) => {
     onMapClick(ev.latlng.lat, ev.latlng.lng);
   });
 
+  map.on('zoomend', () => {
+    onZoomChange();
+  });
+
   function renderMarks(
     marks: FishingMark[],
     selectedId: string | null,
-    showLabels: boolean
+    forceLabels: boolean
   ): void {
     marksLayer.clearLayers();
+    const showAllLabels = forceLabels || map.getZoom() >= AUTO_LABEL_ZOOM;
+
     for (const mark of marks) {
       const isSelected = mark.id === selectedId;
       const marker = L.marker([mark.lat, mark.lng], {
@@ -146,7 +148,7 @@ export function initNauticalMap(
         zIndexOffset: isSelected ? 500 : 0,
       });
 
-      if (showLabels || isSelected) {
+      if (showAllLabels || isSelected) {
         marker.bindTooltip(mark.name, {
           permanent: true,
           direction: 'top',
@@ -165,78 +167,54 @@ export function initNauticalMap(
   }
 
   function focusMark(mark: FishingMark): void {
-    const targetZoom = Math.max(map.getZoom(), 14);
+    const targetZoom = Math.max(map.getZoom(), AUTO_LABEL_ZOOM);
     map.flyTo([mark.lat, mark.lng], targetZoom, { duration: 0.45 });
   }
 
-  function renderBearing(
-    origin: BearingPoint | null,
-    dest: BearingPoint | null,
-    result: BearingResult | null
+  function setGpsPosition(
+    lat: number | null,
+    lng: number | null,
+    accuracyMeters = 0,
+    center = false
   ): void {
-    bearingLayer.clearLayers();
-    if (origin) {
-      L.circleMarker([origin.lat, origin.lng], {
-        radius: 7,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#0284c7',
-        fillOpacity: 1,
-      })
-        .bindTooltip(`Origen: ${origin.label}`, {
-          permanent: true,
-          direction: 'bottom',
-          offset: [0, 8],
-          className: 'bearing-tooltip',
-        })
-        .addTo(bearingLayer);
-    }
+    gpsLayer.clearLayers();
+    if (lat === null || lng === null) return;
 
-    if (dest) {
-      L.circleMarker([dest.lat, dest.lng], {
-        radius: 7,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#dc2626',
-        fillOpacity: 1,
-      })
-        .bindTooltip(`Destino: ${dest.label}`, {
-          permanent: true,
-          direction: 'bottom',
-          offset: [0, 8],
-          className: 'bearing-tooltip',
-        })
-        .addTo(bearingLayer);
-    }
-
-    if (origin && dest && result) {
-      const latlngs: L.LatLngExpression[] = [
-        [origin.lat, origin.lng],
-        [dest.lat, dest.lng],
-      ];
-      L.polyline(latlngs, {
-        color: '#b91c1c',
-        weight: 3,
-        dashArray: '6 6',
-        opacity: 0.95,
-      }).addTo(bearingLayer);
-
-      const midLat = (origin.lat + dest.lat) / 2;
-      const midLng = (origin.lng + dest.lng) / 2;
-      L.marker([midLat, midLng], {
+    if (accuracyMeters > 0 && accuracyMeters < 2000) {
+      L.circle([lat, lng], {
+        radius: accuracyMeters,
+        color: '#0284c7',
+        weight: 1,
+        fillColor: '#38bdf8',
+        fillOpacity: 0.18,
         interactive: false,
-        icon: L.divIcon({
-          className: 'bearing-badge-wrapper',
-          html: `<div class="bearing-map-badge">${result.distanceNm.toFixed(2)} MN · ${formatBearing(result.bearingDeg)} ${result.cardinal}</div>`,
-          iconSize: [160, 28],
-          iconAnchor: [80, 14],
-        }),
-      }).addTo(bearingLayer);
+      }).addTo(gpsLayer);
+    }
+
+    L.circleMarker([lat, lng], {
+      radius: 8,
+      color: '#ffffff',
+      weight: 3,
+      fillColor: '#0284c7',
+      fillOpacity: 1,
+      interactive: false,
+    })
+      .bindTooltip('Mi posición', {
+        permanent: false,
+        direction: 'top',
+      })
+      .addTo(gpsLayer);
+
+    if (center) {
+      map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: 0.45 });
     }
   }
 
-  function clearBearing(): void {
-    bearingLayer.clearLayers();
+  function setPickMode(active: boolean): void {
+    const el = document.getElementById(containerId);
+    if (el) {
+      el.classList.toggle('is-picking-mark', active);
+    }
   }
 
   function invalidateSize(): void {
@@ -247,8 +225,8 @@ export function initNauticalMap(
     map,
     renderMarks,
     focusMark,
-    renderBearing,
-    clearBearing,
+    setGpsPosition,
+    setPickMode,
     invalidateSize,
   };
 }

@@ -78,12 +78,12 @@ VITE_SUPABASE_ANON_KEY=tu-clave-publica-o-anon
 
 ## Funcionalidades Principales
 
-- **Marcadores por categoría:** Colores e iconos diferenciados para *Casco*, *Abadejo*, *Piedra* y *General*, con etiquetas activables/desactivables.
-- **Buscador y filtros rápidos:** Búsqueda instantánea por nombre y píldoras por categoría y rango de sonda.
-- **Tarjeta de detalle:** Coordenadas en formato plotter y decimal, sonda, distancia/rumbo desde el Puerto de Fisterra y botón **«Copiar coordenadas»**.
-- **Herramienta de Rumbo y Distancia:** Calcula distancia en millas náuticas (`NM`) y rumbo verdadero (`000°–360°`) usando por defecto el **Puerto de Fisterra** (`42.9083, -9.2611`) o cualquier punto del mapa.
+- **Marcadores por categoría y zoom:** Colores diferenciados para *Casco*, *Abadejo*, *Piedra* y *General*. Los nombres se muestran automáticamente encima de cada marca al hacer zoom (`>= 14`) o marcando *«Ver nombres siempre»*.
+- **Buscador y filtros rápidos:** Búsqueda instantánea por nombre, pestañas por categoría y selector por rango de sonda.
+- **Tarjeta de detalle:** Coordenadas en formato plotter y decimal, sonda, notas y botón **«Copiar coordenadas»**.
+- **GPS en tiempo real:** Botón **«GPS»** para seguir la ubicación del dispositivo en la carta náutica con precisión en metros y lectura en formato plotter.
 - **Exportación `.GPX`:** Descarga las marcas filtradas en formato GPX 1.1 estándar compatible con plotters Garmin, Furuno, Lowrance y Simrad.
-- **Modo Edición (Supabase Auth):** Botón discreto de candado para iniciar sesión y añadir, editar, borrar o importar bloques masivos con formato de plotter (ej. `42° - 57' - 070'' N`).
+- **Modo Edición (Supabase Auth):** Permite añadir marcas pulsando directamente en el mapa o escribiendo coordenadas, editar, borrar marcas o pegar listados masivos en formato plotter.
 
 ---
 

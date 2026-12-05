@@ -4,7 +4,6 @@ import './styles/main.css';
 import type { Session } from '@supabase/supabase-js';
 import {
   CATEGORY_META,
-  type BearingPoint,
   type DepthFilter,
   type FishingMark,
   type FishingMarkInput,
@@ -26,12 +25,11 @@ import {
   signOut,
   updateMark,
 } from './lib/supabase';
-import { parseBulkImport, parsePlotterCoord } from './lib/coordinates';
 import {
-  calculateBearingAndDistance,
-  FISTERRA_PORT,
-  formatBearing,
-} from './lib/navigation';
+  decimalToPlotter,
+  parseBulkImport,
+  parsePlotterCoord,
+} from './lib/coordinates';
 import { downloadGpx } from './lib/gpx';
 import { initNauticalMap, type MapController } from './lib/map';
 
@@ -45,10 +43,9 @@ interface AppState {
   showLabels: boolean;
   selectedMarkId: string | null;
   session: Session | null;
-  bearingActive: boolean;
-  pickingOrigin: boolean;
-  bearingOrigin: BearingPoint;
-  bearingDest: BearingPoint | null;
+  gpsWatchId: number | null;
+  gpsCenteredOnce: boolean;
+  mapAddMode: boolean;
   bulkParsed: FishingMarkInput[];
 }
 
@@ -62,10 +59,9 @@ const state: AppState = {
   showLabels: false,
   selectedMarkId: null,
   session: null,
-  bearingActive: false,
-  pickingOrigin: false,
-  bearingOrigin: { ...FISTERRA_PORT },
-  bearingDest: null,
+  gpsWatchId: null,
+  gpsCenteredOnce: false,
+  mapAddMode: false,
   bulkParsed: [],
 };
 
@@ -194,11 +190,6 @@ function selectMark(mark: FishingMark, centerMap: boolean): void {
     mapCtrl.focusMark(mark);
   }
 
-  if (state.bearingActive && !state.pickingOrigin) {
-    state.bearingDest = { lat: mark.lat, lng: mark.lng, label: mark.name };
-    updateBearingDisplay();
-  }
-
   renderDetailCard(mark);
   renderList();
   mapCtrl.renderMarks(state.filteredMarks, state.selectedMarkId, state.showLabels);
@@ -211,7 +202,6 @@ function renderDetailCard(mark: FishingMark): void {
   const rawEl = $<HTMLDivElement>('detail-raw-coords');
   const decEl = $<HTMLDivElement>('detail-dec-coords');
   const depthEl = $<HTMLElement>('detail-depth');
-  const portEl = $<HTMLElement>('detail-from-port');
   const notesEl = $<HTMLParagraphElement>('detail-notes');
   const adminEl = $<HTMLDivElement>('detail-admin-actions');
 
@@ -222,14 +212,6 @@ function renderDetailCard(mark: FishingMark): void {
   rawEl.textContent = `${mark.raw_lat} / ${mark.raw_lng}`;
   decEl.textContent = `${mark.lat.toFixed(6)}, ${mark.lng.toFixed(6)}`;
   depthEl.textContent = mark.depth !== null ? `${mark.depth} brazas` : 'No registrada';
-
-  const fromPort = calculateBearingAndDistance(
-    FISTERRA_PORT.lat,
-    FISTERRA_PORT.lng,
-    mark.lat,
-    mark.lng
-  );
-  portEl.textContent = `${fromPort.distanceNm.toFixed(2)} NM · ${formatBearing(fromPort.bearingDeg)}`;
 
   if (mark.notes) {
     notesEl.textContent = mark.notes;
@@ -249,52 +231,77 @@ function closeDetailCard(): void {
   mapCtrl.renderMarks(state.filteredMarks, null, state.showLabels);
 }
 
-function updateBearingDisplay(): void {
-  const panel = $<HTMLDivElement>('bearing-panel');
-  const originText = $<HTMLSpanElement>('bearing-origin-text');
-  const destText = $<HTMLSpanElement>('bearing-dest-text');
-  const metrics = $<HTMLDivElement>('bearing-metrics');
-  const distEl = $<HTMLElement>('bearing-distance');
-  const courseEl = $<HTMLElement>('bearing-course');
-  const pickOriginBtn = $<HTMLButtonElement>('btn-pick-origin');
-  const hintEl = $<HTMLParagraphElement>('bearing-hint');
+function setMapAddMode(active: boolean): void {
+  state.mapAddMode = active;
+  mapCtrl.setPickMode(active);
+  const btn = $<HTMLButtonElement>('btn-map-add');
+  btn.setAttribute('aria-pressed', String(active));
+  if (active) {
+    showToast('Pulsa en cualquier punto del mapa para crear la marca.');
+  }
+}
 
-  panel.classList.toggle('hidden', !state.bearingActive);
-  $<HTMLButtonElement>('btn-bearing').setAttribute(
-    'aria-pressed',
-    String(state.bearingActive)
-  );
-  pickOriginBtn.classList.toggle('is-active', state.pickingOrigin);
+function toggleGps(): void {
+  const btn = $<HTMLButtonElement>('btn-gps');
+  const bar = $<HTMLDivElement>('gps-bar');
+  const textEl = $<HTMLSpanElement>('gps-coords-text');
 
-  if (!state.bearingActive) {
-    mapCtrl.clearBearing();
+  if (state.gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(state.gpsWatchId);
+    state.gpsWatchId = null;
+    state.gpsCenteredOnce = false;
+    btn.setAttribute('aria-pressed', 'false');
+    bar.classList.add('hidden');
+    mapCtrl.setGpsPosition(null, null);
+    showToast('GPS desactivado.');
     return;
   }
 
-  hintEl.textContent = state.pickingOrigin
-    ? 'Toca cualquier punto del mapa para fijar el nuevo ORIGEN.'
-    : 'Toca una marca o un punto del mapa para medir rumbo y distancia.';
-
-  originText.textContent = state.bearingOrigin.label;
-  destText.textContent = state.bearingDest
-    ? state.bearingDest.label
-    : 'Sin seleccionar';
-
-  if (state.bearingDest) {
-    const res = calculateBearingAndDistance(
-      state.bearingOrigin.lat,
-      state.bearingOrigin.lng,
-      state.bearingDest.lat,
-      state.bearingDest.lng
-    );
-    distEl.textContent = `${res.distanceNm.toFixed(2)} NM`;
-    courseEl.textContent = `${formatBearing(res.bearingDeg)} ${res.cardinal}`;
-    metrics.classList.remove('hidden');
-    mapCtrl.renderBearing(state.bearingOrigin, state.bearingDest, res);
-  } else {
-    metrics.classList.add('hidden');
-    mapCtrl.renderBearing(state.bearingOrigin, null, null);
+  if (!('geolocation' in navigator)) {
+    showToast('Este dispositivo no dispone de GPS.');
+    return;
   }
+
+  state.gpsCenteredOnce = false;
+  btn.setAttribute('aria-pressed', 'true');
+  bar.classList.remove('hidden');
+  textEl.textContent = 'Buscando señal...';
+
+  state.gpsWatchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      const latPlotter = decimalToPlotter(latitude, 'lat');
+      const lngPlotter = decimalToPlotter(longitude, 'lng');
+      textEl.textContent = `${latPlotter} · ${lngPlotter} (±${Math.round(accuracy)} m)`;
+
+      mapCtrl.setGpsPosition(
+        latitude,
+        longitude,
+        accuracy,
+        !state.gpsCenteredOnce
+      );
+      state.gpsCenteredOnce = true;
+    },
+    (err) => {
+      const msg =
+        err.code === err.PERMISSION_DENIED
+          ? 'Permiso de ubicación denegado.'
+          : 'No se pudo obtener la señal GPS.';
+      showToast(msg);
+      if (state.gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(state.gpsWatchId);
+        state.gpsWatchId = null;
+      }
+      btn.setAttribute('aria-pressed', 'false');
+      bar.classList.add('hidden');
+      mapCtrl.setGpsPosition(null, null);
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 3000,
+      timeout: 15000,
+    }
+  );
 }
 
 function updateSyncStatus(): void {
@@ -347,6 +354,10 @@ function updateAuthUI(session: Session | null): void {
   lockBtn.title = isAuth ? 'Sesión iniciada' : 'Iniciar sesión para editar';
   authToolbar.classList.toggle('hidden', !isAuth);
 
+  if (!isAuth && state.mapAddMode) {
+    setMapAddMode(false);
+  }
+
   if (state.selectedMarkId) {
     const mark = state.allMarks.find((m) => m.id === state.selectedMarkId);
     if (mark) renderDetailCard(mark);
@@ -376,17 +387,36 @@ function togglePanel(): void {
   }
 }
 
-function openMarkEditor(mark?: FishingMark): void {
+function openMarkEditor(
+  mark?: FishingMark,
+  prefillCoords?: { lat: number; lng: number }
+): void {
   $<HTMLHeadingElement>('modal-mark-title').textContent = mark
     ? `Editar: ${mark.name}`
     : 'Añadir nueva marca';
   $<HTMLInputElement>('mark-id').value = mark?.id ?? '';
   $<HTMLInputElement>('mark-name').value = mark?.name ?? '';
-  $<HTMLSelectElement>('mark-category').value = mark?.category ?? 'casco';
+  $<HTMLSelectElement>('mark-category').value = mark?.category ?? 'general';
   $<HTMLInputElement>('mark-depth').value =
     mark?.depth !== null && mark?.depth !== undefined ? String(mark.depth) : '';
-  $<HTMLInputElement>('mark-lat').value = mark?.raw_lat ?? '';
-  $<HTMLInputElement>('mark-lng').value = mark?.raw_lng ?? '';
+
+  if (mark) {
+    $<HTMLInputElement>('mark-lat').value = mark.raw_lat;
+    $<HTMLInputElement>('mark-lng').value = mark.raw_lng;
+  } else if (prefillCoords) {
+    $<HTMLInputElement>('mark-lat').value = decimalToPlotter(
+      prefillCoords.lat,
+      'lat'
+    );
+    $<HTMLInputElement>('mark-lng').value = decimalToPlotter(
+      prefillCoords.lng,
+      'lng'
+    );
+  } else {
+    $<HTMLInputElement>('mark-lat').value = '';
+    $<HTMLInputElement>('mark-lng').value = '';
+  }
+
   $<HTMLTextAreaElement>('mark-notes').value = mark?.notes ?? '';
   $<HTMLParagraphElement>('mark-error').classList.add('hidden');
   openModal('modal-mark');
@@ -431,7 +461,9 @@ function refreshBulkPreview(): void {
 
   previewEl.innerHTML = '';
   const summary = document.createElement('div');
-  summary.innerHTML = `<strong>${valid.length}</strong> marcas válidas listas para importar.`;
+  const strong = document.createElement('strong');
+  strong.textContent = String(valid.length);
+  summary.append(strong, ' marcas válidas listas para importar.');
   previewEl.appendChild(summary);
 
   if (valid.length > 0) {
@@ -467,7 +499,8 @@ function wireEvents(): void {
     void syncMarksFromSupabase(false);
   });
 
-  // Search
+  $<HTMLButtonElement>('btn-gps').addEventListener('click', toggleGps);
+
   const searchInput = $<HTMLInputElement>('search-input');
   const clearSearchBtn = $<HTMLButtonElement>('btn-clear-search');
   searchInput.addEventListener('input', () => {
@@ -482,7 +515,6 @@ function wireEvents(): void {
     applyFilters();
   });
 
-  // Category pills
   document.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document
@@ -494,22 +526,18 @@ function wireEvents(): void {
     });
   });
 
-  // Depth pills
-  // Depth select
   const depthSelect = $<HTMLSelectElement>('depth-select');
   depthSelect.addEventListener('change', () => {
     state.depthFilter = (depthSelect.value || 'all') as DepthFilter;
     applyFilters();
   });
 
-  // Toggle labels
   const toggleLabels = $<HTMLInputElement>('toggle-labels');
   toggleLabels.addEventListener('change', () => {
     state.showLabels = toggleLabels.checked;
     mapCtrl.renderMarks(state.filteredMarks, state.selectedMarkId, state.showLabels);
   });
 
-  // GPX Export
   $<HTMLButtonElement>('btn-gpx').addEventListener('click', () => {
     if (state.filteredMarks.length === 0) {
       showToast('No hay marcas visibles para exportar.');
@@ -519,33 +547,6 @@ function wireEvents(): void {
     showToast(`Descargado GPX con ${state.filteredMarks.length} marcas.`);
   });
 
-  // Bearing tool
-  $<HTMLButtonElement>('btn-bearing').addEventListener('click', () => {
-    state.bearingActive = !state.bearingActive;
-    state.pickingOrigin = false;
-    updateBearingDisplay();
-  });
-  $<HTMLButtonElement>('btn-close-bearing').addEventListener('click', () => {
-    state.bearingActive = false;
-    state.pickingOrigin = false;
-    updateBearingDisplay();
-  });
-  $<HTMLButtonElement>('btn-pick-origin').addEventListener('click', () => {
-    state.pickingOrigin = !state.pickingOrigin;
-    updateBearingDisplay();
-  });
-  $<HTMLButtonElement>('btn-origin-port').addEventListener('click', () => {
-    state.pickingOrigin = false;
-    state.bearingOrigin = { ...FISTERRA_PORT };
-    updateBearingDisplay();
-  });
-  $<HTMLButtonElement>('btn-clear-bearing').addEventListener('click', () => {
-    state.bearingDest = null;
-    state.pickingOrigin = false;
-    updateBearingDisplay();
-  });
-
-  // Detail card
   $<HTMLButtonElement>('btn-close-detail').addEventListener(
     'click',
     closeDetailCard
@@ -553,16 +554,7 @@ function wireEvents(): void {
   $<HTMLButtonElement>('btn-copy-coords').addEventListener('click', () => {
     void copySelectedCoords();
   });
-  $<HTMLButtonElement>('btn-bearing-to-mark').addEventListener('click', () => {
-    const mark = state.allMarks.find((m) => m.id === state.selectedMarkId);
-    if (!mark) return;
-    state.bearingActive = true;
-    state.pickingOrigin = false;
-    state.bearingDest = { lat: mark.lat, lng: mark.lng, label: mark.name };
-    updateBearingDisplay();
-  });
 
-  // Auth & Admin
   $<HTMLButtonElement>('btn-auth').addEventListener('click', () => {
     if (state.session) {
       showToast(`Conectado como ${state.session.user.email ?? 'patrón'}`);
@@ -605,8 +597,12 @@ function wireEvents(): void {
     }
   });
 
-  // Add / Edit / Delete
+  $<HTMLButtonElement>('btn-map-add').addEventListener('click', () => {
+    setMapAddMode(!state.mapAddMode);
+  });
+
   $<HTMLButtonElement>('btn-add-mark').addEventListener('click', () => {
+    setMapAddMode(false);
     openMarkEditor();
   });
 
@@ -684,8 +680,8 @@ function wireEvents(): void {
     }
   });
 
-  // Bulk import
   $<HTMLButtonElement>('btn-bulk-import').addEventListener('click', () => {
+    setMapAddMode(false);
     $<HTMLTextAreaElement>('bulk-textarea').value = '';
     $<HTMLParagraphElement>('bulk-error').classList.add('hidden');
     refreshBulkPreview();
@@ -722,7 +718,6 @@ function wireEvents(): void {
     }
   });
 
-  // Modal close buttons
   document.querySelectorAll<HTMLElement>('[data-close]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.close;
@@ -730,7 +725,6 @@ function wireEvents(): void {
     });
   });
 
-  // Close modals on backdrop click
   document.querySelectorAll<HTMLElement>('.modal-backdrop').forEach((backdrop) => {
     backdrop.addEventListener('click', (ev) => {
       if (ev.target === backdrop) {
@@ -747,32 +741,24 @@ async function bootstrap(): Promise<void> {
       selectMark(mark, false);
     },
     (lat, lng) => {
-      if (!state.bearingActive) return;
-      if (state.pickingOrigin) {
-        state.bearingOrigin = {
-          lat,
-          lng,
-          label: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-        };
-        state.pickingOrigin = false;
-      } else {
-        state.bearingDest = {
-          lat,
-          lng,
-          label: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-        };
-      }
-      updateBearingDisplay();
+      if (!state.mapAddMode || !state.session) return;
+      setMapAddMode(false);
+      openMarkEditor(undefined, { lat, lng });
+    },
+    () => {
+      mapCtrl.renderMarks(
+        state.filteredMarks,
+        state.selectedMarkId,
+        state.showLabels
+      );
     }
   );
 
   wireEvents();
 
-  // Auth listener (no polling)
   updateAuthUI(await getCurrentSession());
   onAuthChange(updateAuthUI);
 
-  // Cache-first strategy: load from localStorage immediately; fetch once only if empty
   const cached = readMarksCache();
   if (cached && cached.marks.length > 0) {
     state.allMarks = cached.marks;
