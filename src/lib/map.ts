@@ -33,23 +33,14 @@ function createMarkIcon(
   isSelected: boolean
 ): L.DivIcon {
   const meta = CATEGORY_META[category] ?? CATEGORY_META.general;
-  const size = isSelected ? 36 : 28;
-  const stroke = isSelected ? '#fde047' : '#ffffff';
+  const size = isSelected ? 30 : 22;
+  const stroke = isSelected ? '#facc15' : '#ffffff';
   const strokeWidth = isSelected ? 3 : 2;
 
-  const glyph =
-    category === 'casco'
-      ? '<path d="M12 7v10M8 12h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>'
-      : category === 'abadejo'
-        ? '<circle cx="12" cy="12" r="3.5" fill="#fff"/>'
-        : category === 'piedra'
-          ? '<polygon points="12,7 17,16 7,16" fill="#fff"/>'
-          : '<rect x="9" y="9" width="6" height="6" rx="1" fill="#fff"/>';
-
   const html = `
-    <svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45));">
-      <circle cx="12" cy="12" r="10" fill="${meta.color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      ${glyph}
+    <svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" fill="${meta.color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+      <circle cx="12" cy="12" r="2.5" fill="#ffffff"/>
     </svg>
   `;
 
@@ -75,8 +66,7 @@ export function initNauticalMap(
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.control.scale({ imperial: false, metric: true, position: 'bottomright' }).addTo(map);
 
-  // Base layers
-  const ihmNautical = L.tileLayer.wms('https://ideihm.covam.es/ihm-wms/wms', {
+  const ihmNautical = L.tileLayer.wms('https://ideihm.covam.es/encwms', {
     layers: 'ENC',
     format: 'image/png',
     transparent: false,
@@ -92,32 +82,29 @@ export function initNauticalMap(
     }
   );
 
-  const cartoLight = L.tileLayer(
-    'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  const osmBase = L.tileLayer(
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     {
       maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '© OpenStreetMap & CARTO',
+      attribution: '© OpenStreetMap',
     }
   );
 
-  // Overlays
+  const emodnetRelief = L.tileLayer.wms(
+    'https://ows.emodnet-bathymetry.eu/wms',
+    {
+      layers: 'emodnet:mean_atlas_land',
+      format: 'image/png',
+      transparent: false,
+      attribution: 'Batimetría © EMODnet',
+    }
+  );
+
   const openSeaMap = L.tileLayer(
     'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',
     {
       maxZoom: 18,
       attribution: 'Balizas © OpenSeaMap',
-    }
-  );
-
-  const emodnetBathymetry = L.tileLayer.wms(
-    'https://ows.emodnet-bathymetry.eu/wms',
-    {
-      layers: 'emodnet:mean_atlas_land',
-      format: 'image/png',
-      transparent: true,
-      opacity: 0.6,
-      attribution: 'Batimetría © EMODnet',
     }
   );
 
@@ -129,11 +116,11 @@ export function initNauticalMap(
       {
         'Carta Náutica (IHM)': ihmNautical,
         'Satélite (ESRI)': esriSatellite,
-        'Mapa Claro (Carto)': cartoLight,
+        'Mapa Base (OSM)': osmBase,
+        'Relieve Submarino (EMODnet)': emodnetRelief,
       },
       {
-        'OpenSeaMap (Balizas)': openSeaMap,
-        'Batimetría EMODnet': emodnetBathymetry,
+        'Balizas y Faros (OpenSeaMap)': openSeaMap,
       },
       { position: 'topright', collapsed: true }
     )
@@ -163,7 +150,7 @@ export function initNauticalMap(
         marker.bindTooltip(mark.name, {
           permanent: true,
           direction: 'top',
-          offset: [0, -14],
+          offset: [0, -12],
           className: isSelected ? 'mark-tooltip is-selected' : 'mark-tooltip',
         });
       }
@@ -179,7 +166,7 @@ export function initNauticalMap(
 
   function focusMark(mark: FishingMark): void {
     const targetZoom = Math.max(map.getZoom(), 14);
-    map.flyTo([mark.lat, mark.lng], targetZoom, { duration: 0.55 });
+    map.flyTo([mark.lat, mark.lng], targetZoom, { duration: 0.45 });
   }
 
   function renderBearing(
@@ -190,9 +177,9 @@ export function initNauticalMap(
     bearingLayer.clearLayers();
     if (origin) {
       L.circleMarker([origin.lat, origin.lng], {
-        radius: 8,
+        radius: 7,
         color: '#ffffff',
-        weight: 3,
+        weight: 2,
         fillColor: '#0284c7',
         fillOpacity: 1,
       })
@@ -207,9 +194,9 @@ export function initNauticalMap(
 
     if (dest) {
       L.circleMarker([dest.lat, dest.lng], {
-        radius: 8,
+        radius: 7,
         color: '#ffffff',
-        weight: 3,
+        weight: 2,
         fillColor: '#dc2626',
         fillOpacity: 1,
       })
@@ -228,9 +215,9 @@ export function initNauticalMap(
         [dest.lat, dest.lng],
       ];
       L.polyline(latlngs, {
-        color: '#facc15',
-        weight: 4,
-        dashArray: '8 8',
+        color: '#b91c1c',
+        weight: 3,
+        dashArray: '6 6',
         opacity: 0.95,
       }).addTo(bearingLayer);
 
@@ -240,9 +227,9 @@ export function initNauticalMap(
         interactive: false,
         icon: L.divIcon({
           className: 'bearing-badge-wrapper',
-          html: `<div class="bearing-map-badge">${result.distanceNm.toFixed(2)} NM · ${formatBearing(result.bearingDeg)} ${result.cardinal}</div>`,
-          iconSize: [160, 30],
-          iconAnchor: [80, 15],
+          html: `<div class="bearing-map-badge">${result.distanceNm.toFixed(2)} MN · ${formatBearing(result.bearingDeg)} ${result.cardinal}</div>`,
+          iconSize: [160, 28],
+          iconAnchor: [80, 14],
         }),
       }).addTo(bearingLayer);
     }

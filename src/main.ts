@@ -59,7 +59,7 @@ const state: AppState = {
   searchQuery: '',
   categoryFilter: 'all',
   depthFilter: 'all',
-  showLabels: true,
+  showLabels: false,
   selectedMarkId: null,
   session: null,
   bearingActive: false,
@@ -126,7 +126,7 @@ function renderList(): void {
   const total = state.allMarks.length;
   countEl.textContent =
     count === total ? `${count} marcas` : `${count} de ${total} marcas`;
-  summaryEl.textContent = `Ver marcas (${count})`;
+  summaryEl.textContent = `Lista de marcas (${count})`;
 
   listEl.innerHTML = '';
 
@@ -343,7 +343,7 @@ function updateAuthUI(session: Session | null): void {
 
   const isAuth = Boolean(session);
   lockBtn.classList.toggle('is-unlocked', isAuth);
-  lockIcon.textContent = isAuth ? '🔓' : '🔒';
+  lockIcon.textContent = isAuth ? 'Edición' : 'Editar';
   lockBtn.title = isAuth ? 'Sesión iniciada' : 'Iniciar sesión para editar';
   authToolbar.classList.toggle('hidden', !isAuth);
 
@@ -495,15 +495,11 @@ function wireEvents(): void {
   });
 
   // Depth pills
-  document.querySelectorAll<HTMLButtonElement>('[data-depth]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document
-        .querySelectorAll('[data-depth]')
-        .forEach((b) => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
-      state.depthFilter = (btn.dataset.depth ?? 'all') as DepthFilter;
-      applyFilters();
-    });
+  // Depth select
+  const depthSelect = $<HTMLSelectElement>('depth-select');
+  depthSelect.addEventListener('change', () => {
+    state.depthFilter = (depthSelect.value || 'all') as DepthFilter;
+    applyFilters();
   });
 
   // Toggle labels

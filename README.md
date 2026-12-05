@@ -19,13 +19,13 @@ Pensada para un uso sencillo desde el móvil o tablet en casa (tipografía legib
 El mapa se centra por defecto en la zona de Fisterra (`42.90° N, 9.40° W`, zoom `12`) e incluye selector de capas:
 
 ### Capas Base
-1. **Carta Náutica Oficial (IHM España - WMS):** `https://ideihm.covam.es/ihm-wms/wms` (capa `ENC`).
+1. **Carta Náutica Oficial (IHM España - WMS):** `https://ideihm.covam.es/encwms` (capa `ENC`).
 2. **Satélite (ESRI World Imagery):** Imágenes aéreas de costa y cabos.
-3. **Mapa Claro (CartoDB Positron):** Mapa base minimalista de alto contraste.
+3. **Mapa Base (OpenStreetMap):** Mapa base claro de alto contraste.
+4. **Relieve Submarino (EMODnet - WMS):** `https://ows.emodnet-bathymetry.eu/wms` (capa `emodnet:mean_atlas_land`).
 
 ### Capas Superpuestas (Overlays)
 1. **OpenSeaMap:** `https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png` (boyas, faros, balizas).
-2. **Batimetría EMODnet (WMS):** `https://ows.emodnet-bathymetry.eu/wms` (capa `emodnet:mean_atlas_land`, relieve submarino).
 
 ---
 

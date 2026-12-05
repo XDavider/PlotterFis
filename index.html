@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b2545" />
-    <title>Marcas Fisterra · Plotter Naval</title>
+    <meta name="theme-color" content="#102a43" />
+    <title>Plotter Fisterra · Marcas de Pesca</title>
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2545'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M32 10v44M10 32h44' stroke='%23facc15' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23102a43'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23ffffff' stroke-width='4'/%3E%3Cpath d='M32 10v44M10 32h44' stroke='%23facc15' stroke-width='3.5'/%3E%3C/svg%3E"
     />
   </head>
   <body>
@@ -25,7 +25,7 @@
             ☰
           </button>
           <div class="brand-text">
-            <h1>Marcas Fisterra</h1>
+            <h1>Plotter Fisterra</h1>
             <span id="sync-status" class="sync-status">Cargando...</span>
           </div>
         </div>
@@ -48,7 +48,6 @@
             aria-pressed="false"
             title="Calcular rumbo y distancia"
           >
-            <span class="btn-glyph" aria-hidden="true">🧭</span>
             <span class="btn-label">Rumbo</span>
           </button>
 
@@ -56,9 +55,8 @@
             id="btn-gpx"
             class="btn btn-secondary"
             type="button"
-            title="Descargar marcas filtradas en formato GPX para plotter"
+            title="Descargar marcas visibles en formato GPX"
           >
-            <span class="btn-glyph" aria-hidden="true">⬇</span>
             <span class="btn-label">GPX</span>
           </button>
 
@@ -69,22 +67,22 @@
             title="Modo edición"
             aria-label="Modo edición"
           >
-            <span id="lock-icon" aria-hidden="true">🔒</span>
+            <span id="lock-icon">Editar</span>
           </button>
         </div>
       </header>
 
       <div id="auth-toolbar" class="auth-toolbar hidden" aria-live="polite">
-        <span class="auth-badge">Modo edición activo</span>
+        <span class="auth-badge">Edición activa</span>
         <div class="auth-toolbar-actions">
           <button id="btn-add-mark" class="btn btn-success" type="button">
             + Añadir marca
           </button>
           <button id="btn-bulk-import" class="btn btn-secondary" type="button">
-            Importación rápida
+            Pegar listado
           </button>
           <button id="btn-logout" class="btn btn-danger-outline" type="button">
-            Cerrar sesión
+            Salir
           </button>
         </div>
       </div>
@@ -98,7 +96,7 @@
             aria-label="Desplegar o recoger lista de marcas"
           >
             <span class="sheet-grip" aria-hidden="true"></span>
-            <span id="sheet-summary" class="sheet-summary">Ver marcas</span>
+            <span id="sheet-summary" class="sheet-summary">Lista de marcas</span>
           </button>
 
           <div class="panel-controls">
@@ -108,7 +106,7 @@
                 id="search-input"
                 type="search"
                 class="search-input"
-                placeholder="Buscar marca (ej. DUMEDIO, PULMON)..."
+                placeholder="Buscar marca por nombre..."
                 autocomplete="off"
               />
               <button
@@ -122,35 +120,36 @@
             </div>
 
             <div class="filter-group" role="group" aria-label="Filtrar por categoría">
-              <button class="pill is-active" data-cat="all" type="button">Todas</button>
-              <button class="pill" data-cat="casco" type="button">
+              <button class="tab-btn is-active" data-cat="all" type="button">Todas</button>
+              <button class="tab-btn" data-cat="casco" type="button">
                 <span class="dot dot-casco"></span>Cascos
               </button>
-              <button class="pill" data-cat="abadejo" type="button">
+              <button class="tab-btn" data-cat="abadejo" type="button">
                 <span class="dot dot-abadejo"></span>Abadejo
               </button>
-              <button class="pill" data-cat="piedra" type="button">
+              <button class="tab-btn" data-cat="piedra" type="button">
                 <span class="dot dot-piedra"></span>Piedras
               </button>
-              <button class="pill" data-cat="general" type="button">
+              <button class="tab-btn" data-cat="general" type="button">
                 <span class="dot dot-general"></span>General
               </button>
             </div>
 
             <div class="filter-row-secondary">
-              <div class="filter-group filter-depth" role="group" aria-label="Filtrar por sonda">
-                <button class="pill pill-sm is-active" data-depth="all" type="button">
-                  Cualquier sonda
-                </button>
-                <button class="pill pill-sm" data-depth="shallow" type="button">&lt; 80 br</button>
-                <button class="pill pill-sm" data-depth="mid" type="button">80–85 br</button>
-                <button class="pill pill-sm" data-depth="deep" type="button">&gt; 85 br</button>
-                <button class="pill pill-sm" data-depth="unknown" type="button">Sin sonda</button>
-              </div>
+              <label class="depth-select-wrap">
+                <span class="sr-only">Filtrar por sonda</span>
+                <select id="depth-select" class="depth-select">
+                  <option value="all">Sonda: Todas</option>
+                  <option value="shallow">Menos de 80 br</option>
+                  <option value="mid">Entre 80 y 85 br</option>
+                  <option value="deep">Más de 85 br</option>
+                  <option value="unknown">Sin sonda</option>
+                </select>
+              </label>
 
               <label class="toggle-labels">
-                <input id="toggle-labels" type="checkbox" checked />
-                <span>Nombres en mapa</span>
+                <input id="toggle-labels" type="checkbox" />
+                <span>Ver nombres</span>
               </label>
             </div>
 
@@ -165,10 +164,10 @@
         <section class="map-stage" aria-label="Carta náutica de Fisterra">
           <div id="map" class="map-canvas"></div>
 
-          <div id="bearing-panel" class="floating-card bearing-card hidden" role="region" aria-label="Herramienta de rumbo y distancia">
+          <div id="bearing-panel" class="floating-card bearing-card hidden" role="region" aria-label="Cálculo de rumbo y distancia">
             <div class="floating-card-header">
               <h2>Rumbo y Distancia</h2>
-              <button id="btn-close-bearing" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar herramienta de rumbo">
+              <button id="btn-close-bearing" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar">
                 ✕
               </button>
             </div>
@@ -176,15 +175,15 @@
             <div class="bearing-body">
               <div class="bearing-mode-row">
                 <button id="btn-pick-origin" class="btn btn-secondary btn-sm" type="button">
-                  Marcar origen en mapa
+                  Marcar origen
                 </button>
                 <button id="btn-origin-port" class="btn btn-secondary btn-sm" type="button">
-                  Puerto Fisterra
+                  Desde Puerto
                 </button>
               </div>
 
               <p id="bearing-hint" class="bearing-hint">
-                Toca cualquier marca o punto en el mapa para fijar el destino.
+                Toca una marca o un punto en el mapa para fijar el destino.
               </p>
 
               <div class="bearing-points">
@@ -198,13 +197,13 @@
                   <strong id="bearing-distance" class="metric-value">-- NM</strong>
                 </div>
                 <div class="metric-box">
-                  <span class="metric-label">Rumbo verdadero</span>
+                  <span class="metric-label">Rumbo</span>
                   <strong id="bearing-course" class="metric-value">---°</strong>
                 </div>
               </div>
 
-              <button id="btn-clear-bearing" class="btn btn-ghost btn-sm" type="button">
-                Limpiar traza
+              <button id="btn-clear-bearing" class="btn btn-secondary btn-sm" type="button">
+                Borrar línea
               </button>
             </div>
           </div>
@@ -215,7 +214,7 @@
                 <span id="detail-category-badge" class="cat-badge">Casco</span>
                 <h2 id="detail-name">DUMEDIO</h2>
               </div>
-              <button id="btn-close-detail" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar detalle">
+              <button id="btn-close-detail" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar ficha">
                 ✕
               </button>
             </div>
@@ -241,19 +240,19 @@
 
             <div class="detail-actions">
               <button id="btn-copy-coords" class="btn btn-primary" type="button">
-                📋 Copiar coordenadas
+                Copiar coordenadas
               </button>
               <button id="btn-bearing-to-mark" class="btn btn-secondary" type="button">
-                🧭 Trazar rumbo
+                Trazar rumbo
               </button>
             </div>
 
             <div id="detail-admin-actions" class="detail-admin-actions hidden">
               <button id="btn-edit-mark" class="btn btn-secondary" type="button">
-                ✏️ Editar
+                Editar
               </button>
               <button id="btn-delete-mark" class="btn btn-danger-outline" type="button">
-                🗑️ Borrar
+                Borrar
               </button>
             </div>
           </article>
@@ -279,7 +278,7 @@
           </label>
           <p id="auth-error" class="form-error hidden"></p>
           <div class="modal-footer">
-            <button class="btn btn-ghost" data-close="modal-auth" type="button">Cancelar</button>
+            <button class="btn btn-secondary" data-close="modal-auth" type="button">Cancelar</button>
             <button id="btn-auth-submit" class="btn btn-primary" type="submit">Entrar</button>
           </div>
         </form>
@@ -324,12 +323,12 @@
           </label>
           <label class="field">
             <span>Notas (marea, fondo, referencias)</span>
-            <textarea id="mark-notes" rows="3" placeholder="Opcional: mejor con repunte de marea..."></textarea>
+            <textarea id="mark-notes" rows="3" placeholder="Opcional"></textarea>
           </label>
           <p id="mark-error" class="form-error hidden"></p>
           <div class="modal-footer">
-            <button class="btn btn-ghost" data-close="modal-mark" type="button">Cancelar</button>
-            <button id="btn-mark-submit" class="btn btn-primary" type="submit">Guardar marca</button>
+            <button class="btn btn-secondary" data-close="modal-mark" type="button">Cancelar</button>
+            <button id="btn-mark-submit" class="btn btn-primary" type="submit">Guardar</button>
           </div>
         </form>
       </div>
@@ -339,12 +338,12 @@
     <div id="modal-bulk" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-bulk-title">
       <div class="modal-card modal-card-wide">
         <div class="modal-header">
-          <h2 id="modal-bulk-title">Importación Rápida (Plotter)</h2>
+          <h2 id="modal-bulk-title">Pegar listado de marcas</h2>
           <button class="btn btn-icon btn-ghost modal-close" data-close="modal-bulk" type="button" aria-label="Cerrar">✕</button>
         </div>
         <div class="modal-form">
           <p class="help-text">
-            Pega una marca por línea con formato:
+            Una marca por línea:
             <code>NOMBRE | 42° - 57' - 070'' N | 9° - 25' - 050'' W | Sonda: 84</code>
           </p>
           <label class="field">
@@ -357,17 +356,17 @@
             </select>
           </label>
           <label class="field">
-            <span>Bloque de marcas</span>
+            <span>Listado</span>
             <textarea
               id="bulk-textarea"
               rows="7"
-              placeholder="1. DUMEDIO | 42° - 54' - 500'' N | 9° - 24' - 260'' W | Sonda: 84&#10;2. DUCACHELMO-ABADE | 42° - 53' - 270'' N | 9° - 23' - 500'' W | Sonda: 85"
+              placeholder="1. DUMEDIO | 42° - 54' - 500'' N | 9° - 24' - 260'' W | Sonda: 84"
             ></textarea>
           </label>
           <div id="bulk-preview" class="bulk-preview"></div>
           <p id="bulk-error" class="form-error hidden"></p>
           <div class="modal-footer">
-            <button class="btn btn-ghost" data-close="modal-bulk" type="button">Cancelar</button>
+            <button class="btn btn-secondary" data-close="modal-bulk" type="button">Cancelar</button>
             <button id="btn-bulk-submit" class="btn btn-primary" type="button" disabled>
               Importar marcas
             </button>
