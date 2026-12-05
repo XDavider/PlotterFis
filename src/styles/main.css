@@ -10,10 +10,10 @@
   --ink-muted: #4b5563;
   --border: #cbd5e1;
   --border-strong: #94a3b8;
-  --casco: #b91c1c;
-  --abadejo: #0f766e;
-  --piedra: #b45309;
-  --general: #1d4ed8;
+  --piedra: #1d4ed8;
+  --calamar: #15803d;
+  --pescado: #dc2626;
+  --general: #334155;
   --danger: #b91c1c;
   --success: #15803d;
   --radius: 6px;
@@ -269,48 +269,36 @@ body {
   z-index: 800;
 }
 
-/* Panel de marcas (Móvil: cajón inferior) */
+/* Panel de marcas (Móvil: 100% oculto hasta pulsar ☰) */
 .marks-panel {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 75dvh;
+  height: 82dvh;
   background: var(--surface);
   border-top: 2px solid var(--navy);
   display: flex;
   flex-direction: column;
   z-index: 900;
-  transform: translateY(calc(100% - 54px));
-  transition: transform 0.2s ease;
+  transform: translateY(100%);
+  transition: transform 0.18s ease;
 }
 
 .marks-panel.is-open {
   transform: translateY(0);
 }
 
-.sheet-handle {
+.sheet-header-mobile {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 54px;
-  padding: 6px 16px;
+  justify-content: space-between;
+  padding: 8px 12px;
   background: var(--surface-alt);
-  border: 0;
   border-bottom: 1px solid var(--border);
-  cursor: pointer;
   color: var(--navy);
-  font-family: inherit;
   font-weight: 700;
   font-size: 1rem;
-}
-
-.sheet-grip {
-  width: 40px;
-  height: 4px;
-  background: var(--border-strong);
 }
 
 .panel-controls {
@@ -380,15 +368,23 @@ body {
 }
 
 .dot {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   display: inline-block;
 }
-.dot-casco { background: var(--casco); }
-.dot-abadejo { background: var(--abadejo); }
-.dot-piedra { background: var(--piedra); }
+.dot-calamar { background: var(--calamar); }
+.dot-pescado { background: var(--pescado); }
 .dot-general { background: var(--general); }
+
+.tri-piedra {
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 11px solid var(--piedra);
+  display: inline-block;
+}
 
 .filter-row-secondary {
   display: flex;
@@ -509,9 +505,9 @@ body {
   text-transform: uppercase;
 }
 
-.cat-casco { background: var(--casco); }
-.cat-abadejo { background: var(--abadejo); }
 .cat-piedra { background: var(--piedra); }
+.cat-calamar { background: var(--calamar); }
+.cat-pescado { background: var(--pescado); }
 .cat-general { background: var(--general); }
 
 .depth-pill {
@@ -539,7 +535,7 @@ body {
 }
 
 .detail-card {
-  bottom: 66px;
+  bottom: 16px;
   max-width: 420px;
 }
 
@@ -705,6 +701,52 @@ body {
 .fishing-marker {
   background: transparent;
   border: 0;
+}
+
+.marker-triangle {
+  display: block;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 15px solid var(--piedra);
+  filter: drop-shadow(0 0 1px #ffffff);
+}
+
+.marker-triangle.is-selected {
+  border-left-width: 11px;
+  border-right-width: 11px;
+  border-bottom-width: 20px;
+  filter: drop-shadow(0 0 2px #facc15);
+}
+
+.gps-marker-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gps-cone {
+  position: absolute;
+  inset: 0;
+  transform-origin: 32px 32px;
+}
+
+.gps-dot {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #0284c7;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+}
+
+.map-canvas:not(.show-labels) .mark-tooltip:not(.is-selected) {
+  display: none;
 }
 
 .mark-tooltip {
@@ -907,7 +949,7 @@ body {
 
 /* Escritorio (>= 900px) */
 @media (min-width: 900px) {
-  .sheet-handle {
+  .sheet-header-mobile {
     display: none;
   }
 

@@ -92,9 +92,6 @@
           <button id="btn-add-mark" class="btn btn-success" type="button">
             + Escribir marca
           </button>
-          <button id="btn-bulk-import" class="btn btn-secondary" type="button">
-            Pegar listado
-          </button>
           <button id="btn-logout" class="btn btn-danger-outline" type="button">
             Salir
           </button>
@@ -103,15 +100,12 @@
 
       <main class="workspace">
         <aside id="marks-panel" class="marks-panel" aria-label="Listado y filtros de marcas">
-          <button
-            id="sheet-handle"
-            class="sheet-handle"
-            type="button"
-            aria-label="Desplegar o recoger lista de marcas"
-          >
-            <span class="sheet-grip" aria-hidden="true"></span>
+          <div class="sheet-header-mobile">
             <span id="sheet-summary" class="sheet-summary">Lista de marcas</span>
-          </button>
+            <button id="btn-close-panel" class="btn btn-secondary btn-sm" type="button">
+              Cerrar ✕
+            </button>
+          </div>
 
           <div class="panel-controls">
             <div class="search-row">
@@ -135,14 +129,14 @@
 
             <div class="filter-group" role="group" aria-label="Filtrar por categoría">
               <button class="tab-btn is-active" data-cat="all" type="button">Todas</button>
-              <button class="tab-btn" data-cat="casco" type="button">
-                <span class="dot dot-casco"></span>Cascos
-              </button>
-              <button class="tab-btn" data-cat="abadejo" type="button">
-                <span class="dot dot-abadejo"></span>Abadejo
-              </button>
               <button class="tab-btn" data-cat="piedra" type="button">
-                <span class="dot dot-piedra"></span>Piedras
+                <span class="tri-piedra"></span>Piedras
+              </button>
+              <button class="tab-btn" data-cat="calamar" type="button">
+                <span class="dot dot-calamar"></span>Calamar
+              </button>
+              <button class="tab-btn" data-cat="pescado" type="button">
+                <span class="dot dot-pescado"></span>Pescado
               </button>
               <button class="tab-btn" data-cat="general" type="button">
                 <span class="dot dot-general"></span>General
@@ -186,7 +180,7 @@
           <article id="detail-card" class="floating-card detail-card hidden" aria-live="polite">
             <div class="floating-card-header">
               <div class="detail-title-wrap">
-                <span id="detail-category-badge" class="cat-badge">Casco</span>
+                <span id="detail-category-badge" class="cat-badge">General</span>
                 <h2 id="detail-name">DUMEDIO</h2>
               </div>
               <button id="btn-close-detail" class="btn btn-icon btn-ghost" type="button" aria-label="Cerrar ficha">
@@ -268,9 +262,9 @@
             <label class="field">
               <span>Categoría</span>
               <select id="mark-category">
-                <option value="casco">Casco / Pecio</option>
-                <option value="abadejo">Abadejo</option>
                 <option value="piedra">Piedra / Bajo</option>
+                <option value="calamar">Calamar</option>
+                <option value="pescado">Pescado</option>
                 <option value="general">General</option>
               </select>
             </label>
@@ -297,47 +291,6 @@
             <button id="btn-mark-submit" class="btn btn-primary" type="submit">Guardar</button>
           </div>
         </form>
-      </div>
-    </div>
-
-    <!-- Modal Importación Rápida -->
-    <div id="modal-bulk" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-bulk-title">
-      <div class="modal-card modal-card-wide">
-        <div class="modal-header">
-          <h2 id="modal-bulk-title">Pegar listado de marcas</h2>
-          <button class="btn btn-icon btn-ghost modal-close" data-close="modal-bulk" type="button" aria-label="Cerrar">✕</button>
-        </div>
-        <div class="modal-form">
-          <p class="help-text">
-            Una marca por línea:
-            <code>NOMBRE | 42° - 57' - 070'' N | 9° - 25' - 050'' W | Sonda: 84</code>
-          </p>
-          <label class="field">
-            <span>Categoría por defecto (si no lleva -ABADEJO / -ABADE)</span>
-            <select id="bulk-default-category">
-              <option value="casco">Casco / Pecio</option>
-              <option value="piedra">Piedra / Bajo</option>
-              <option value="abadejo">Abadejo</option>
-              <option value="general">General</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Listado</span>
-            <textarea
-              id="bulk-textarea"
-              rows="7"
-              placeholder="1. DUMEDIO | 42° - 54' - 500'' N | 9° - 24' - 260'' W | Sonda: 84"
-            ></textarea>
-          </label>
-          <div id="bulk-preview" class="bulk-preview"></div>
-          <p id="bulk-error" class="form-error hidden"></p>
-          <div class="modal-footer">
-            <button class="btn btn-secondary" data-close="modal-bulk" type="button">Cancelar</button>
-            <button id="btn-bulk-submit" class="btn btn-primary" type="button" disabled>
-              Importar marcas
-            </button>
-          </div>
-        </div>
       </div>
     </div>
 

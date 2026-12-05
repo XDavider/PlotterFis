@@ -1,9 +1,12 @@
 import L from 'leaflet';
-import { CATEGORY_META, type FishingMark, type MarkCategory } from '../types';
+import { CATEGORY_META, type FishingMark } from '../types';
 
 const FISTERRA_CENTER: [number, number] = [42.90, -9.40];
 const DEFAULT_ZOOM = 12;
 export const AUTO_LABEL_ZOOM = 14;
+
+/** Minimum boat speed (m/s, ~1.5 kn) required to show heading cone (ignores wave/tide drift). */
+const MIN_HEADING_SPEED_MS = 0.8;
 
 export interface MapController {
   map: L.Map;
@@ -12,38 +15,48 @@ export interface MapController {
     selectedId: string | null,
     forceLabels: boolean
   ) => void;
+  updateLabelVisibility: (forceLabels: boolean) => void;
   focusMark: (mark: FishingMark) => void;
   setGpsPosition: (
     lat: number | null,
     lng: number | null,
     accuracyMeters?: number,
+    headingDeg?: number | null,
+    speedMs?: number | null,
     center?: boolean
   ) => void;
   setPickMode: (active: boolean) => void;
   invalidateSize: () => void;
 }
 
-function createMarkIcon(
-  category: MarkCategory,
-  isSelected: boolean
-): L.DivIcon {
-  const meta = CATEGORY_META[category] ?? CATEGORY_META.general;
-  const size = isSelected ? 30 : 22;
-  const stroke = isSelected ? '#facc15' : '#ffffff';
-  const strokeWidth = isSelected ? 3 : 2;
-
-  const html = `
-    <svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="${meta.color}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
-      <circle cx="12" cy="12" r="2.5" fill="#ffffff"/>
-    </svg>
-  `;
-
+function createTriangleIcon(isSelected: boolean): L.DivIcon {
+  const size = isSelected ? 22 : 16;
   return L.divIcon({
-    html,
-    className: isSelected ? 'fishing-marker is-selected' : 'fishing-marker',
+    html: `<span class="marker-triangle${isSelected ? ' is-selected' : ''}"></span>`,
+    className: 'fishing-marker',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
+  });
+}
+
+function createGpsIcon(headingDeg: number | null, speedMs: number | null): L.DivIcon {
+  const showCone =
+    speedMs !== null &&
+    speedMs >= MIN_HEADING_SPEED_MS &&
+    headingDeg !== null &&
+    Number.isFinite(headingDeg);
+
+  const coneHtml = showCone
+    ? `<svg class="gps-cone" width="64" height="64" viewBox="0 0 64 64" style="transform: rotate(${Math.round(headingDeg)}deg);">
+         <path d="M32 4 L48 32 L32 25 L16 32 Z" fill="rgba(2,132,199,0.38)" stroke="#0284c7" stroke-width="1.5"/>
+       </svg>`
+    : '';
+
+  return L.divIcon({
+    className: 'gps-marker-wrap',
+    html: `${coneHtml}<span class="gps-dot"></span>`,
+    iconSize: [64, 64],
+    iconAnchor: [32, 32],
   });
 }
 
@@ -57,7 +70,12 @@ export function initNauticalMap(
     center: FISTERRA_CENTER,
     zoom: DEFAULT_ZOOM,
     zoomControl: false,
+    preferCanvas: true,
+    fadeAnimation: false,
+    markerZoomAnimation: false,
   });
+
+  const canvasRenderer = L.canvas({ padding: 0.4 });
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.control.scale({ imperial: false, metric: true, position: 'bottomright' }).addTo(map);
@@ -67,6 +85,9 @@ export function initNauticalMap(
     format: 'image/png',
     transparent: false,
     version: '1.3.0',
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    keepBuffer: 2,
     attribution: 'Carta Náutica © IHM España',
   });
 
@@ -74,6 +95,9 @@ export function initNauticalMap(
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     {
       maxZoom: 18,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      keepBuffer: 2,
       attribution: 'Satélite © Esri',
     }
   );
@@ -82,6 +106,9 @@ export function initNauticalMap(
     'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     {
       maxZoom: 19,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      keepBuffer: 2,
       attribution: '© OpenStreetMap',
     }
   );
@@ -92,6 +119,8 @@ export function initNauticalMap(
       layers: 'emodnet:mean_atlas_land',
       format: 'image/png',
       transparent: false,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
       attribution: 'Batimetría © EMODnet',
     }
   );
@@ -100,6 +129,8 @@ export function initNauticalMap(
     'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',
     {
       maxZoom: 18,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
       attribution: 'Balizas © OpenSeaMap',
     }
   );
@@ -133,48 +164,72 @@ export function initNauticalMap(
     onZoomChange();
   });
 
+  function updateLabelVisibility(forceLabels: boolean): void {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.classList.toggle(
+      'show-labels',
+      forceLabels || map.getZoom() >= AUTO_LABEL_ZOOM
+    );
+  }
+
   function renderMarks(
     marks: FishingMark[],
     selectedId: string | null,
     forceLabels: boolean
   ): void {
     marksLayer.clearLayers();
-    const showAllLabels = forceLabels || map.getZoom() >= AUTO_LABEL_ZOOM;
+    updateLabelVisibility(forceLabels);
 
     for (const mark of marks) {
       const isSelected = mark.id === selectedId;
-      const marker = L.marker([mark.lat, mark.lng], {
-        icon: createMarkIcon(mark.category, isSelected),
-        zIndexOffset: isSelected ? 500 : 0,
-      });
+      const meta = CATEGORY_META[mark.category] ?? CATEGORY_META.general;
 
-      if (showAllLabels || isSelected) {
-        marker.bindTooltip(mark.name, {
-          permanent: true,
-          direction: 'top',
-          offset: [0, -12],
-          className: isSelected ? 'mark-tooltip is-selected' : 'mark-tooltip',
+      let layer: L.Marker | L.CircleMarker;
+
+      if (mark.category === 'piedra') {
+        layer = L.marker([mark.lat, mark.lng], {
+          icon: createTriangleIcon(isSelected),
+          zIndexOffset: isSelected ? 500 : 0,
+        });
+      } else {
+        layer = L.circleMarker([mark.lat, mark.lng], {
+          renderer: canvasRenderer,
+          radius: isSelected ? 10 : 7,
+          color: isSelected ? '#facc15' : '#ffffff',
+          weight: isSelected ? 3 : 2,
+          fillColor: meta.color,
+          fillOpacity: 1,
         });
       }
 
-      marker.on('click', (ev: L.LeafletMouseEvent) => {
+      layer.bindTooltip(mark.name, {
+        permanent: true,
+        direction: 'top',
+        offset: [0, -10],
+        className: isSelected ? 'mark-tooltip is-selected' : 'mark-tooltip',
+      });
+
+      layer.on('click', (ev: L.LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(ev);
         onSelectMark(mark);
       });
 
-      marker.addTo(marksLayer);
+      layer.addTo(marksLayer);
     }
   }
 
   function focusMark(mark: FishingMark): void {
     const targetZoom = Math.max(map.getZoom(), AUTO_LABEL_ZOOM);
-    map.flyTo([mark.lat, mark.lng], targetZoom, { duration: 0.45 });
+    map.setView([mark.lat, mark.lng], targetZoom, { animate: false });
   }
 
   function setGpsPosition(
     lat: number | null,
     lng: number | null,
     accuracyMeters = 0,
+    headingDeg: number | null = null,
+    speedMs: number | null = null,
     center = false
   ): void {
     gpsLayer.clearLayers();
@@ -182,31 +237,24 @@ export function initNauticalMap(
 
     if (accuracyMeters > 0 && accuracyMeters < 2000) {
       L.circle([lat, lng], {
+        renderer: canvasRenderer,
         radius: accuracyMeters,
         color: '#0284c7',
         weight: 1,
         fillColor: '#38bdf8',
-        fillOpacity: 0.18,
+        fillOpacity: 0.16,
         interactive: false,
       }).addTo(gpsLayer);
     }
 
-    L.circleMarker([lat, lng], {
-      radius: 8,
-      color: '#ffffff',
-      weight: 3,
-      fillColor: '#0284c7',
-      fillOpacity: 1,
+    L.marker([lat, lng], {
+      icon: createGpsIcon(headingDeg, speedMs),
       interactive: false,
-    })
-      .bindTooltip('Mi posición', {
-        permanent: false,
-        direction: 'top',
-      })
-      .addTo(gpsLayer);
+      zIndexOffset: 900,
+    }).addTo(gpsLayer);
 
     if (center) {
-      map.flyTo([lat, lng], Math.max(map.getZoom(), 14), { duration: 0.45 });
+      map.setView([lat, lng], Math.max(map.getZoom(), 14), { animate: false });
     }
   }
 
@@ -224,6 +272,7 @@ export function initNauticalMap(
   return {
     map,
     renderMarks,
+    updateLabelVisibility,
     focusMark,
     setGpsPosition,
     setPickMode,

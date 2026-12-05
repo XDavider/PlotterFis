@@ -1,4 +1,4 @@
-export type MarkCategory = 'casco' | 'abadejo' | 'piedra' | 'general';
+export type MarkCategory = 'piedra' | 'calamar' | 'pescado' | 'general';
 
 export interface FishingMark {
   id: string;
@@ -31,24 +31,12 @@ export interface CachedMarks {
 
 export type DepthFilter = 'all' | 'shallow' | 'mid' | 'deep' | 'unknown';
 
-export interface BearingPoint {
-  lat: number;
-  lng: number;
-  label: string;
-}
-
-export interface BearingResult {
-  distanceNm: number;
-  bearingDeg: number;
-  cardinal: string;
-}
-
 export const CATEGORY_META: Record<
   MarkCategory,
   { label: string; color: string; shortLabel: string }
 > = {
-  casco: { label: 'Casco / Pecio', color: '#c0392b', shortLabel: 'Casco' },
-  abadejo: { label: 'Abadejo', color: '#0f766e', shortLabel: 'Abadejo' },
-  piedra: { label: 'Piedra / Bajo', color: '#b45309', shortLabel: 'Piedra' },
-  general: { label: 'General', color: '#1d4ed8', shortLabel: 'General' },
+  piedra: { label: 'Piedra / Bajo', color: '#1d4ed8', shortLabel: 'Piedra' },
+  calamar: { label: 'Calamar', color: '#15803d', shortLabel: 'Calamar' },
+  pescado: { label: 'Pescado', color: '#dc2626', shortLabel: 'Pescado' },
+  general: { label: 'General', color: '#334155', shortLabel: 'General' },
 };

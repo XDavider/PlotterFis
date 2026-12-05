@@ -57,21 +57,6 @@ export async function createMark(input: FishingMarkInput): Promise<FishingMark> 
   return data as FishingMark;
 }
 
-export async function createMarksBatch(
-  inputs: FishingMarkInput[]
-): Promise<FishingMark[]> {
-  const sb = requireClient();
-  const { data, error } = await sb
-    .from('fishing_marks')
-    .insert(inputs)
-    .select('id, name, category, lat, lng, raw_lat, raw_lng, depth, notes, created_at');
-
-  if (error) {
-    throw new Error(`Error en importación masiva: ${error.message}`);
-  }
-  return (data ?? []) as FishingMark[];
-}
-
 export async function updateMark(
   id: string,
   input: Partial<FishingMarkInput>

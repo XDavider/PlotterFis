@@ -22,9 +22,9 @@ export function buildGpxXml(marks: FishingMark[]): string {
       ].filter(Boolean);
 
       const sym =
-        m.category === 'casco'
-          ? 'Shipwreck'
-          : m.category === 'abadejo'
+        m.category === 'piedra'
+          ? 'Danger Area'
+          : m.category === 'calamar' || m.category === 'pescado'
             ? 'Fishing Hot Spot Facility'
             : 'Waypoint';
 
@@ -42,7 +42,7 @@ export function buildGpxXml(marks: FishingMark[]): string {
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<gpx version="1.1" creator="Marcas Fisterra Plotter" xmlns="http://www.topografix.com/GPX/1/1">',
+    '<gpx version="1.1" creator="Plotter Fisterra" xmlns="http://www.topografix.com/GPX/1/1">',
     '  <metadata>',
     '    <name>Marcas de Pesca Fisterra</name>',
     `    <time>${nowIso}</time>`,

@@ -16,7 +16,6 @@ import {
 } from './lib/cache';
 import {
   createMark,
-  createMarksBatch,
   deleteMark,
   fetchAllMarks,
   getCurrentSession,
@@ -25,11 +24,7 @@ import {
   signOut,
   updateMark,
 } from './lib/supabase';
-import {
-  decimalToPlotter,
-  parseBulkImport,
-  parsePlotterCoord,
-} from './lib/coordinates';
+import { decimalToPlotter, parsePlotterCoord } from './lib/coordinates';
 import { downloadGpx } from './lib/gpx';
 import { initNauticalMap, type MapController } from './lib/map';
 
@@ -46,7 +41,6 @@ interface AppState {
   gpsWatchId: number | null;
   gpsCenteredOnce: boolean;
   mapAddMode: boolean;
-  bulkParsed: FishingMarkInput[];
 }
 
 const state: AppState = {
@@ -62,7 +56,6 @@ const state: AppState = {
   gpsWatchId: null,
   gpsCenteredOnce: false,
   mapAddMode: false,
-  bulkParsed: [],
 };
 
 let mapCtrl: MapController;
@@ -275,15 +268,21 @@ function toggleGps(): void {
 
   state.gpsWatchId = navigator.geolocation.watchPosition(
     (pos) => {
-      const { latitude, longitude, accuracy } = pos.coords;
+      const { latitude, longitude, accuracy, heading, speed } = pos.coords;
       const latPlotter = decimalToPlotter(latitude, 'lat');
       const lngPlotter = decimalToPlotter(longitude, 'lng');
-      textEl.textContent = `${latPlotter} · ${lngPlotter} (±${Math.round(accuracy)} m)`;
+      const knText =
+        speed !== null && speed >= 0.8
+          ? ` · ${(speed * 1.94384).toFixed(1)} kn`
+          : '';
+      textEl.textContent = `${latPlotter} · ${lngPlotter} (±${Math.round(accuracy)} m)${knText}`;
 
       mapCtrl.setGpsPosition(
         latitude,
         longitude,
         accuracy,
+        heading,
+        speed,
         !state.gpsCenteredOnce
       );
       state.gpsCenteredOnce = true;
@@ -304,7 +303,7 @@ function toggleGps(): void {
     },
     {
       enableHighAccuracy: true,
-      maximumAge: 3000,
+      maximumAge: 2000,
       timeout: 15000,
     }
   );
@@ -447,59 +446,9 @@ async function copySelectedCoords(): Promise<void> {
   }
 }
 
-function refreshBulkPreview(): void {
-  const rawText = $<HTMLTextAreaElement>('bulk-textarea').value;
-  const defaultCat = $<HTMLSelectElement>('bulk-default-category')
-    .value as MarkCategory;
-  const previewEl = $<HTMLDivElement>('bulk-preview');
-  const submitBtn = $<HTMLButtonElement>('btn-bulk-submit');
-
-  if (!rawText.trim()) {
-    state.bulkParsed = [];
-    previewEl.textContent = 'Pega líneas arriba para ver la vista previa.';
-    submitBtn.disabled = true;
-    return;
-  }
-
-  const { valid, errors } = parseBulkImport(rawText, defaultCat);
-  state.bulkParsed = valid;
-  submitBtn.disabled = valid.length === 0;
-
-  previewEl.innerHTML = '';
-  const summary = document.createElement('div');
-  const strong = document.createElement('strong');
-  strong.textContent = String(valid.length);
-  summary.append(strong, ' marcas válidas listas para importar.');
-  previewEl.appendChild(summary);
-
-  if (valid.length > 0) {
-    const sample = document.createElement('div');
-    sample.style.marginTop = '4px';
-    sample.textContent = valid
-      .slice(0, 3)
-      .map(
-        (m) =>
-          `${m.name} (${m.category}) → ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}`
-      )
-      .join(' · ');
-    previewEl.appendChild(sample);
-  }
-
-  if (errors.length > 0) {
-    const ul = document.createElement('ul');
-    ul.className = 'bulk-errors';
-    for (const err of errors) {
-      const li = document.createElement('li');
-      li.textContent = `Línea ${err.line}: ${err.reason}`;
-      ul.appendChild(li);
-    }
-    previewEl.appendChild(ul);
-  }
-}
-
 function wireEvents(): void {
   $<HTMLButtonElement>('btn-toggle-panel').addEventListener('click', togglePanel);
-  $<HTMLButtonElement>('sheet-handle').addEventListener('click', togglePanel);
+  $<HTMLButtonElement>('btn-close-panel').addEventListener('click', closeMobileSheet);
 
   $<HTMLButtonElement>('btn-sync').addEventListener('click', () => {
     void syncMarksFromSupabase(false);
@@ -541,7 +490,7 @@ function wireEvents(): void {
   const toggleLabels = $<HTMLInputElement>('toggle-labels');
   toggleLabels.addEventListener('change', () => {
     state.showLabels = toggleLabels.checked;
-    mapCtrl.renderMarks(state.filteredMarks, state.selectedMarkId, state.showLabels);
+    mapCtrl.updateLabelVisibility(state.showLabels);
   });
 
   $<HTMLButtonElement>('btn-gpx').addEventListener('click', () => {
@@ -689,44 +638,6 @@ function wireEvents(): void {
     }
   });
 
-  $<HTMLButtonElement>('btn-bulk-import').addEventListener('click', () => {
-    setMapAddMode(false);
-    $<HTMLTextAreaElement>('bulk-textarea').value = '';
-    $<HTMLParagraphElement>('bulk-error').classList.add('hidden');
-    refreshBulkPreview();
-    openModal('modal-bulk');
-  });
-
-  $<HTMLTextAreaElement>('bulk-textarea').addEventListener(
-    'input',
-    refreshBulkPreview
-  );
-  $<HTMLSelectElement>('bulk-default-category').addEventListener(
-    'change',
-    refreshBulkPreview
-  );
-
-  $<HTMLButtonElement>('btn-bulk-submit').addEventListener('click', async () => {
-    if (state.bulkParsed.length === 0) return;
-    const btn = $<HTMLButtonElement>('btn-bulk-submit');
-    const errEl = $<HTMLParagraphElement>('bulk-error');
-    errEl.classList.add('hidden');
-    btn.disabled = true;
-
-    try {
-      const created = await createMarksBatch(state.bulkParsed);
-      closeModal('modal-bulk');
-      await syncMarksFromSupabase(true);
-      showToast(`Importadas ${created.length} marcas.`);
-    } catch (err) {
-      errEl.textContent =
-        err instanceof Error ? err.message : 'Error al importar.';
-      errEl.classList.remove('hidden');
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
   $<HTMLButtonElement>('btn-install').addEventListener('click', async () => {
     if (!deferredInstallPrompt) return;
     await deferredInstallPrompt.prompt();
@@ -781,11 +692,7 @@ async function bootstrap(): Promise<void> {
       openMarkEditor(undefined, { lat, lng });
     },
     () => {
-      mapCtrl.renderMarks(
-        state.filteredMarks,
-        state.selectedMarkId,
-        state.showLabels
-      );
+      mapCtrl.updateLabelVisibility(state.showLabels);
     }
   );
 
