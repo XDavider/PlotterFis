@@ -983,3 +983,14 @@ body {
     bottom: 24px;
   }
 }
+
+.layers-test-divider {
+  margin: 6px 0 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}

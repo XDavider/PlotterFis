@@ -140,10 +140,88 @@ export function initNauticalMap(
     }
   );
 
+  // Capas experimentales (batimetría / detalle costero) desactivadas por defecto
+  const mapaHillshade = L.tileLayer.wms(
+    'https://wms.mapama.gob.es/sig/Pesca/CartoPlataforma',
+    {
+      layers: 'Modelo de sombreado del terreno Plataforma Continental',
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      opacity: 0.72,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      attribution: 'Sombreado © MAPA',
+    }
+  );
+
+  const mapaBathymetry = L.tileLayer.wms(
+    'https://wms.mapama.gob.es/sig/Pesca/CartoPlataforma',
+    {
+      layers: 'Batimetría Plataforma Continental',
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      opacity: 0.72,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      attribution: 'Batimetría © MAPA',
+    }
+  );
+
+  const mapaSediments = L.tileLayer.wms(
+    'https://wms.mapama.gob.es/sig/Pesca/CartoPlataforma',
+    {
+      layers: 'Muestras de sedimento Plataforma Continental',
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      attribution: 'Sedimentos © MAPA',
+    }
+  );
+
+  const emodnetContours = L.tileLayer.wms(
+    'https://ows.emodnet-bathymetry.eu/wms',
+    {
+      layers: 'emodnet:contours',
+      format: 'image/png',
+      transparent: true,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      attribution: 'Isóbatas © EMODnet',
+    }
+  );
+
+  const ihmWrecksSoundings = L.tileLayer.wms(
+    'https://ideihm.covam.es/wms/cartaENCp4',
+    {
+      layers: 'WRECKS_P,SOUNDG',
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      updateWhenIdle: true,
+      updateWhenZooming: false,
+      attribution: 'Pecios y Sondas © IHM',
+    }
+  );
+
+  const ignPnoa = L.tileLayer.wms('https://www.ign.es/wms-inspire/pnoa-ma', {
+    layers: 'OI.OrthoimageCoverage',
+    format: 'image/png',
+    transparent: false,
+    version: '1.3.0',
+    maxZoom: 20,
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    attribution: 'Ortofoto PNOA © IGN España',
+  });
+
   ihmNautical.addTo(map);
   openSeaMap.addTo(map);
 
-  L.control
+  const layersControl = L.control
     .layers(
       {
         'Carta Náutica (IHM)': ihmNautical,
@@ -153,10 +231,28 @@ export function initNauticalMap(
       },
       {
         'Balizas y Faros (OpenSeaMap)': openSeaMap,
+        'Sombreado Fondo (MAPA)': mapaHillshade,
+        'Batimetría Plataforma (MAPA)': mapaBathymetry,
+        'Sedimentos / Fondo (MAPA)': mapaSediments,
+        'Isóbatas (EMODnet)': emodnetContours,
+        'Pecios y Sondas (IHM)': ihmWrecksSoundings,
+        'Ortofoto Costera (IGN PNOA)': ignPnoa,
       },
       { position: 'topright', collapsed: true }
     )
     .addTo(map);
+
+  // Separador visual en el desplegable para distinguir las capas de prueba
+  const overlaysContainer = layersControl
+    .getContainer()
+    ?.querySelector('.leaflet-control-layers-overlays');
+  const firstTestLabel = overlaysContainer?.querySelectorAll('label')[1];
+  if (overlaysContainer && firstTestLabel) {
+    const divider = document.createElement('div');
+    divider.className = 'layers-test-divider';
+    divider.textContent = 'Pruebas (Batimetría y Costa)';
+    overlaysContainer.insertBefore(divider, firstTestLabel);
+  }
 
   const marksLayer = L.layerGroup().addTo(map);
   const labelsLayer = L.layerGroup().addTo(map);
