@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#102a43" />
     <title>Plotter Fisterra · Marcas de Pesca</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -58,6 +60,15 @@
             title="Descargar marcas visibles en formato GPX"
           >
             <span class="btn-label">GPX</span>
+          </button>
+
+          <button
+            id="btn-install"
+            class="btn btn-secondary hidden"
+            type="button"
+            title="Instalar aplicación en Chrome"
+          >
+            <span class="btn-label">Instalar</span>
           </button>
 
           <button
@@ -224,8 +235,8 @@
         </div>
         <form id="form-auth" class="modal-form">
           <label class="field">
-            <span>Correo electrónico</span>
-            <input id="auth-email" type="email" required autocomplete="email" placeholder="patron@ejemplo.com" />
+            <span>Usuario o correo</span>
+            <input id="auth-email" type="text" required autocomplete="username" placeholder="Joaquin" />
           </label>
           <label class="field">
             <span>Contraseña</span>

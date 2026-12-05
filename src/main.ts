@@ -68,6 +68,12 @@ const state: AppState = {
 let mapCtrl: MapController;
 let toastTimer: number | undefined;
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+
 function $<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing element #${id}`);
@@ -575,7 +581,10 @@ function wireEvents(): void {
 
   $<HTMLFormElement>('form-auth').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const email = $<HTMLInputElement>('auth-email').value.trim();
+    const rawUser = $<HTMLInputElement>('auth-email').value.trim();
+    const email = rawUser.includes('@')
+      ? rawUser
+      : `${rawUser.toLowerCase()}@plotterfis.local`;
     const password = $<HTMLInputElement>('auth-password').value;
     const errEl = $<HTMLParagraphElement>('auth-error');
     const submitBtn = $<HTMLButtonElement>('btn-auth-submit');
@@ -718,6 +727,28 @@ function wireEvents(): void {
     }
   });
 
+  $<HTMLButtonElement>('btn-install').addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      $<HTMLButtonElement>('btn-install').classList.add('hidden');
+    }
+    deferredInstallPrompt = null;
+  });
+
+  window.addEventListener('beforeinstallprompt', (ev) => {
+    ev.preventDefault();
+    deferredInstallPrompt = ev as BeforeInstallPromptEvent;
+    $<HTMLButtonElement>('btn-install').classList.remove('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    $<HTMLButtonElement>('btn-install').classList.add('hidden');
+    showToast('Aplicación instalada.');
+  });
+
   document.querySelectorAll<HTMLElement>('[data-close]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.close;
@@ -735,6 +766,10 @@ function wireEvents(): void {
 }
 
 async function bootstrap(): Promise<void> {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  }
+
   mapCtrl = initNauticalMap(
     'map',
     (mark) => {
